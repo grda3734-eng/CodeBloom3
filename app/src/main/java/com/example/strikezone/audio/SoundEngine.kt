@@ -211,9 +211,15 @@ class SoundEngine {
         registerSound(sfxDir, "step_1", synthFootstep(false, 1))
         registerSound(sfxDir, "step_sprint_0", synthFootstep(true, 0))
         registerSound(sfxDir, "step_sprint_1", synthFootstep(true, 1))
+        registerSound(sfxDir, "step_wet_0", synthWetFootstep(false, 0))
+        registerSound(sfxDir, "step_wet_1", synthWetFootstep(false, 1))
+        registerSound(sfxDir, "step_wet_sprint_0", synthWetFootstep(true, 0))
+        registerSound(sfxDir, "step_wet_sprint_1", synthWetFootstep(true, 1))
         registerSound(sfxDir, "land", synthLand(false))
         registerSound(sfxDir, "land_heavy", synthLand(true))
+        registerSound(sfxDir, "land_wet", synthWetLand())
         registerSound(sfxDir, "slide", synthSlide())
+        registerSound(sfxDir, "slide_wet", synthWetSlide())
         registerSound(sfxDir, "jump", synthJump())
         registerSound(sfxDir, "breath_light", synthBreath(false))
         registerSound(sfxDir, "breath_heavy", synthBreath(true))
@@ -273,18 +279,31 @@ class SoundEngine {
 
     fun playHurt() = playBuffer("hurt", 0.82f)
 
-    fun playFootstep(sprinting: Boolean) {
+    fun playFootstep(sprinting: Boolean, waterLevel: Int = 0) {
         stepParity = 1 - stepParity
+        if (waterLevel > 0) {
+            val key = if (sprinting) "step_wet_sprint_$stepParity" else "step_wet_$stepParity"
+            val baseGain = if (sprinting) 0.72f else 0.52f
+            val gain = if (waterLevel >= 2) baseGain else baseGain * 0.65f
+            playBuffer(key, gain)
+            return
+        }
         val key = if (sprinting) "step_sprint_$stepParity" else "step_$stepParity"
         playBuffer(key, if (sprinting) 0.56f else 0.38f)
     }
 
-    fun playLandImpact(impactSpeed: Float = 7f) {
+    fun playLandImpact(impactSpeed: Float = 7f, waterLevel: Int = 0) {
         val heavy = impactSpeed > 9.5f
+        if (waterLevel > 0) {
+            playBuffer("land_wet", if (heavy) 0.94f else if (waterLevel >= 2) 0.80f else 0.60f)
+            return
+        }
         playBuffer(if (heavy) "land_heavy" else "land", if (heavy) 0.86f else 0.72f)
     }
 
-    fun playSlide() = playBuffer("slide", 0.72f)
+    fun playSlide(waterLevel: Int = 0) {
+        playBuffer(if (waterLevel > 0) "slide_wet" else "slide", if (waterLevel >= 2) 0.86f else 0.72f)
+    }
     fun playJumpTakeoff() = playBuffer("jump", 0.78f)
     fun playPlayerBreath(heavy: Boolean, volume: Float = 0.52f) =
         playBuffer(if (heavy) "breath_heavy" else "breath_light", volume)
@@ -660,11 +679,45 @@ class SoundEngine {
         return buf
     }
 
+    private fun synthWetFootstep(sprinting: Boolean, parity: Int): FloatArray {
+        val dur = if (sprinting) 0.24f else 0.19f
+        val buf = makeBuf(dur)
+        val pitchShift = if (parity == 0) 1.0f else 0.91f
+        // Muted damp boot sole slap
+        addTone(buf, 0f, 0.055f, 132f * pitchShift, 48f, if (sprinting) 0.32f else 0.20f, 0)
+        // Quick hollow water-cavity plop sweep
+        addTone(buf, 0.008f, 0.048f, 340f * pitchShift, 760f * pitchShift, if (sprinting) 0.16f else 0.11f, 0)
+        // Primary liquid splash burst (sweeping upward then relaxing)
+        addFilteredNoise(buf, 0.0f, if (sprinting) 0.11f else 0.085f, 920f * pitchShift, 2650f * pitchShift, if (sprinting) 0.52f else 0.36f, false, 3.2f, 0.08f)
+        // Crisp high-frequency water spray & droplet scatter tail
+        addFilteredNoise(buf, 0.018f, dur - 0.024f, 3200f * pitchShift, 1350f * pitchShift, if (sprinting) 0.44f else 0.29f, true, 3.8f, 0.05f)
+        addFilteredNoise(buf, 0.055f, dur - 0.065f, 4100f * pitchShift, 2100f * pitchShift, if (sprinting) 0.22f else 0.13f, true, 4.4f)
+        return buf
+    }
+
+    private fun synthWetLand(): FloatArray {
+        val buf = makeBuf(0.36f)
+        addTone(buf, 0f, 0.15f, 118f, 34f, 0.52f, 0)
+        addTone(buf, 0.01f, 0.07f, 290f, 820f, 0.22f, 0)
+        addFilteredNoise(buf, 0f, 0.22f, 840f, 2900f, 0.66f, false, 2.8f, 0.06f)
+        addFilteredNoise(buf, 0.02f, 0.31f, 3600f, 1180f, 0.54f, true, 3.2f, 0.04f)
+        addFilteredNoise(buf, 0.09f, 0.24f, 4400f, 1950f, 0.28f, true, 3.8f)
+        return buf
+    }
+
     private fun synthSlide(): FloatArray {
         val buf = makeBuf(0.56f)
         addTone(buf, 0f, 0.14f, 130f, 52f, 0.28f, 0)
         addFilteredNoise(buf, 0f, 0.52f, 1650f, 340f, 0.44f, false, 3.2f, 0.06f)
         addFilteredNoise(buf, 0.02f, 0.42f, 2600f, 1150f, 0.2f, true, 3.6f)
+        return buf
+    }
+
+    private fun synthWetSlide(): FloatArray {
+        val buf = makeBuf(0.60f)
+        addTone(buf, 0f, 0.14f, 128f, 48f, 0.30f, 0)
+        addFilteredNoise(buf, 0f, 0.54f, 2200f, 680f, 0.58f, false, 2.8f, 0.05f)
+        addFilteredNoise(buf, 0.015f, 0.50f, 3900f, 1450f, 0.46f, true, 3.0f, 0.04f)
         return buf
     }
 

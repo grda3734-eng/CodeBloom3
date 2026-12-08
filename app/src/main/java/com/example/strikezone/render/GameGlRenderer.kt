@@ -36,6 +36,7 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
     private lateinit var skyProg: SkyProgram
     private lateinit var shadowProg: ShadowProgram
     private lateinit var pbrProg: PbrProgram
+    private lateinit var puddleProg: WaterPuddleProgram
     private lateinit var unlitProg: UnlitProgram
 
     private var mapBatches: List<MapBatch> = emptyList()
@@ -84,6 +85,7 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
                 skyProg = SkyProgram()
                 shadowProg = ShadowProgram()
                 pbrProg = PbrProgram()
+                puddleProg = WaterPuddleProgram()
                 unlitProg = UnlitProgram()
                 initShadowFbo(1024)
                 initStage = 2
@@ -212,13 +214,19 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
 
         GameEngine.stepSimulation(rawDt)
 
+        val qualityTier = when (settings.graphicsQuality) {
+            GraphicsQuality.LOW -> 0
+            GraphicsQuality.MEDIUM -> 1
+            GraphicsQuality.HIGH -> 2
+            GraphicsQuality.ULTRA -> 3
+        }
         val desiredShadow = when (settings.graphicsQuality) {
             GraphicsQuality.LOW -> 512
             GraphicsQuality.MEDIUM -> 1024
             GraphicsQuality.HIGH -> 1536
             GraphicsQuality.ULTRA -> 2048
         }
-        if (desiredShadow != shadowSize && settings.graphicsQuality != GraphicsQuality.LOW) {
+        if (desiredShadow != shadowSize && qualityTier > 0) {
             initShadowFbo(desiredShadow)
         }
 
@@ -279,15 +287,28 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
         val sLen = max(0.001f, sqrt(sx * sx + sy * sy + sz * sz))
         val sunDirX = sx / sLen; val sunDirY = sy / sLen; val sunDirZ = sz / sLen
 
-        val useShadows = shadowAvailable && settings.graphicsQuality != GraphicsQuality.LOW
+        val useShadows = shadowAvailable && qualityTier > 0
         if (useShadows) {
+            // Focus shadow frustum around camera (tighter on HIGH/ULTRA for razor-clean crisp penumbra)
+            // and snap center to shadow texel grid so shadows NEVER shimmer while moving!
+            val shadowRadius = when (qualityTier) {
+                1 -> 44f
+                2 -> 38f
+                else -> 34f
+            }
+            val centerX = if (phase == GamePhase.LOBBY) 0f else camX.coerceIn(-28f, 28f)
+            val centerZ = if (phase == GamePhase.LOBBY) 0f else camZ.coerceIn(-24f, 24f)
+            val worldUnitsPerTexel = (shadowRadius * 2f) / shadowSize.toFloat()
+            val snapX = kotlin.math.floor(centerX / worldUnitsPerTexel) * worldUnitsPerTexel
+            val snapZ = kotlin.math.floor(centerZ / worldUnitsPerTexel) * worldUnitsPerTexel
+
             Matrix.setLookAtM(
                 dc.lightViewMat, 0,
-                sunDirX * 52f, sunDirY * 52f, sunDirZ * 52f,
-                0f, 0f, 0f,
+                snapX + sunDirX * 56f, sunDirY * 56f, snapZ + sunDirZ * 56f,
+                snapX, 0f, snapZ,
                 0f, 1f, 0f
             )
-            Matrix.orthoM(dc.lightProjMat, 0, -48f, 48f, -48f, 48f, 5f, 125f)
+            Matrix.orthoM(dc.lightProjMat, 0, -shadowRadius, shadowRadius, -shadowRadius, shadowRadius, 4f, 130f)
             Matrix.multiplyMM(dc.lightSpaceMat, 0, dc.lightProjMat, 0, dc.lightViewMat, 0)
 
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, shadowFboId)
@@ -351,7 +372,7 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
             sunB = blueF(mapCfg.sunColor),
             timeSec = timeSec,
             cloudCoverage = cloudCoverage,
-            highDetail = settings.graphicsQuality != GraphicsQuality.LOW
+            qualityTier = qualityTier
         )
         prims.get(PrimitiveShape.QUAD).draw()
         GLES30.glEnable(GLES30.GL_CULL_FACE)
@@ -371,12 +392,12 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
             sunR = redF(mapCfg.sunColor) * mapCfg.sunIntensity,
             sunG = greenF(mapCfg.sunColor) * mapCfg.sunIntensity,
             sunB = blueF(mapCfg.sunColor) * mapCfg.sunIntensity,
-            skyR = redF(mapCfg.ambientSky) * 0.72f,
-            skyG = greenF(mapCfg.ambientSky) * 0.72f,
-            skyB = blueF(mapCfg.ambientSky) * 0.72f,
-            gndR = redF(mapCfg.ambientGround) * 0.62f,
-            gndG = greenF(mapCfg.ambientGround) * 0.62f,
-            gndB = blueF(mapCfg.ambientGround) * 0.62f,
+            skyR = redF(mapCfg.ambientSky) * 0.78f,
+            skyG = greenF(mapCfg.ambientSky) * 0.78f,
+            skyB = blueF(mapCfg.ambientSky) * 0.78f,
+            gndR = redF(mapCfg.ambientGround) * 0.66f,
+            gndG = greenF(mapCfg.ambientGround) * 0.66f,
+            gndB = blueF(mapCfg.ambientGround) * 0.66f,
             fogR = redF(mapCfg.fogColor),
             fogG = greenF(mapCfg.fogColor),
             fogB = blueF(mapCfg.fogColor),
@@ -385,7 +406,12 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
             shadowTexId = if (useShadows) shadowDepthTexId else tex.whiteTexId,
             timeSec = timeSec,
             muzzleX = muzzleX, muzzleY = muzzleY, muzzleZ = muzzleZ,
-            muzzleR = mColR, muzzleG = mColG, muzzleB = mColB
+            muzzleR = mColR, muzzleG = mColG, muzzleB = mColB,
+            shadowMapSize = shadowSize,
+            qualityTier = qualityTier,
+            horizonR = redF(mapCfg.skyBottom),
+            horizonG = greenF(mapCfg.skyBottom),
+            horizonB = blueF(mapCfg.skyBottom)
         )
 
         Mat4.identity(dc.model)
@@ -426,6 +452,69 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
             }
         }
 
+        // 2.5 Reflective Ground Water Puddles & Damp Patches
+        if (curMap != null && curMap.puddles.isNotEmpty()) {
+            val ripplesSnap = synchronized(GameEngine.simLock) { GameEngine.vfx.waterRipples.copyOf() }
+            puddleProg.drawPuddles(
+                puddles = curMap.puddles,
+                quad = prims.get(PrimitiveShape.QUAD),
+                dc = dc,
+                vp = dc.vpMat,
+                lightSpace = dc.lightSpaceMat,
+                camX = camX, camY = camY, camZ = camZ,
+                sunDirX = sunDirX, sunDirY = sunDirY, sunDirZ = sunDirZ,
+                sunR = redF(mapCfg.sunColor),
+                sunG = greenF(mapCfg.sunColor),
+                sunB = blueF(mapCfg.sunColor),
+                skyTopR = redF(mapCfg.skyTop),
+                skyTopG = greenF(mapCfg.skyTop),
+                skyTopB = blueF(mapCfg.skyTop),
+                skyBotR = redF(mapCfg.skyBottom),
+                skyBotG = greenF(mapCfg.skyBottom),
+                skyBotB = blueF(mapCfg.skyBottom),
+                fogR = redF(mapCfg.fogColor),
+                fogG = greenF(mapCfg.fogColor),
+                fogB = blueF(mapCfg.fogColor),
+                fogDensity = mapCfg.fogDensity,
+                timeSec = timeSec,
+                qualityTier = qualityTier,
+                shadowsEnabled = useShadows,
+                shadowMapSize = shadowSize,
+                shadowTexId = if (useShadows) shadowDepthTexId else tex.whiteTexId,
+                ripplesPacked32 = ripplesSnap
+            )
+            // Restore PbrProgram active state for translucent map batches (windows & harbor water)
+            pbrProg.beginFrame(
+                vp = dc.vpMat,
+                lightSpace = dc.lightSpaceMat,
+                camX = camX, camY = camY, camZ = camZ,
+                sunDirX = sunDirX, sunDirY = sunDirY, sunDirZ = sunDirZ,
+                sunR = redF(mapCfg.sunColor) * mapCfg.sunIntensity,
+                sunG = greenF(mapCfg.sunColor) * mapCfg.sunIntensity,
+                sunB = blueF(mapCfg.sunColor) * mapCfg.sunIntensity,
+                skyR = redF(mapCfg.ambientSky) * 0.78f,
+                skyG = greenF(mapCfg.ambientSky) * 0.78f,
+                skyB = blueF(mapCfg.ambientSky) * 0.78f,
+                gndR = redF(mapCfg.ambientGround) * 0.66f,
+                gndG = greenF(mapCfg.ambientGround) * 0.66f,
+                gndB = blueF(mapCfg.ambientGround) * 0.66f,
+                fogR = redF(mapCfg.fogColor),
+                fogG = greenF(mapCfg.fogColor),
+                fogB = blueF(mapCfg.fogColor),
+                fogDensity = mapCfg.fogDensity,
+                shadowsEnabled = useShadows,
+                shadowTexId = if (useShadows) shadowDepthTexId else tex.whiteTexId,
+                timeSec = timeSec,
+                muzzleX = muzzleX, muzzleY = muzzleY, muzzleZ = muzzleZ,
+                muzzleR = mColR, muzzleG = mColG, muzzleB = mColB,
+                shadowMapSize = shadowSize,
+                qualityTier = qualityTier,
+                horizonR = redF(mapCfg.skyBottom),
+                horizonG = greenF(mapCfg.skyBottom),
+                horizonB = blueF(mapCfg.skyBottom)
+            )
+        }
+
         // 3. World Translucent (Windows & Water) + VFX + Bot/Crate Floating Pills
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
@@ -451,7 +540,7 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
                 unlitProg.begin(dc.vpMat)
                 WorldEntitiesRenderer.drawTranslucentVfxAndBadges(
                     GameEngine.botManager, GameEngine.supplyDrops, GameEngine.vfx, GameEngine.selectedMode,
-                    prims, tex, unlitProg, dc
+                    prims, tex, unlitProg, dc, qualityTier
                 )
                 if (playerAlive && playerGrounded) {
                     val fwdX = -kotlin.math.sin(camYaw)
@@ -620,6 +709,7 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
         if (::skyProg.isInitialized) skyProg.dispose()
         if (::shadowProg.isInitialized) shadowProg.dispose()
         if (::pbrProg.isInitialized) pbrProg.dispose()
+        if (::puddleProg.isInitialized) puddleProg.dispose()
         if (::unlitProg.isInitialized) unlitProg.dispose()
         if (shadowFboId != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(shadowFboId), 0)
         if (shadowDepthTexId != 0) GLES30.glDeleteTextures(1, intArrayOf(shadowDepthTexId), 0)

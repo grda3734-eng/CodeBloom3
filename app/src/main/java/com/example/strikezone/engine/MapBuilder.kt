@@ -20,7 +20,21 @@ class MapStructureBuilder {
     val boxes = mutableListOf<MapBoxSpec>()
     val cylinders = mutableListOf<MapCylSpec>()
     val props = mutableListOf<MapPropSpec>()
+    val puddles = mutableListOf<MapPuddleSpec>()
     val colliders = mutableListOf<ColliderBox>()
+
+    fun addPuddle(
+        x: Float,
+        z: Float,
+        rx: Float,
+        rz: Float,
+        rotY: Float = 0f,
+        seed: Float = 0f,
+        y: Float = 0f,
+        wetnessOnly: Boolean = false
+    ) {
+        puddles.add(MapPuddleSpec(x, y, z, rx, rz, rotY, seed, wetnessOnly))
+    }
 
     fun addBox(
         w: Float,

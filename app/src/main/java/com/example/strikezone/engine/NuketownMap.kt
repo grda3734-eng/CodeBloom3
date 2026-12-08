@@ -192,11 +192,21 @@ internal fun buildNuketownMap(): MapBuildResult {
     b.addWoodPalletStack(-14.2f, 0f, 9.2f, count = 1, rotY = 0.42f)
     b.addWoodPalletStack(14.2f, 0f, -9.2f, count = 1, rotY = -0.38f)
 
+    // After-rain street puddles & damp road gutters
+    b.addPuddle(-9.2f, 0.4f, 3.7f, 2.6f, rotY = 0.25f, seed = 21.3f)
+    b.addPuddle(9.0f, -0.8f, 3.6f, 2.5f, rotY = -0.34f, seed = 22.8f)
+    b.addPuddle(-0.8f, -12.6f, 4.4f, 2.8f, rotY = 0.12f, seed = 24.1f)
+    b.addPuddle(1.2f, 12.8f, 4.2f, 2.7f, rotY = -0.19f, seed = 25.6f)
+    b.addPuddle(-27.5f, -5.2f, 3.2f, 2.3f, rotY = 0.48f, seed = 27.0f)
+    b.addPuddle(27.2f, 5.4f, 3.3f, 2.2f, rotY = -0.42f, seed = 28.4f)
+    b.addPuddle(-12.5f, -14.8f, 3.4f, 2.4f, rotY = 0.16f, seed = 29.9f, wetnessOnly = true)
+
     return MapBuildResult(
         mapId = MapId.NUKETOWN,
         boxes = b.boxes,
         cylinders = b.cylinders,
         props = b.props,
+        puddles = b.puddles,
         colliders = b.colliders,
         blueSpawns = listOf(Vec3(-34f, 0f, -4f), Vec3(-34f, 0f, 4f), Vec3(-31f, 0f, -14f), Vec3(-31f, 0f, 14f)),
         redSpawns = listOf(Vec3(34f, 0f, 4f), Vec3(34f, 0f, -4f), Vec3(31f, 0f, 14f), Vec3(31f, 0f, -14f)),

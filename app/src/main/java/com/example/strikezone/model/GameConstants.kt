@@ -50,10 +50,10 @@ object GameConstants {
     )
 
     val GRAPHICS_PRESETS = listOf(
-        GraphicsPresetInfo(GraphicsQuality.LOW, "LOW", "Maximum FPS and lightweight visuals"),
-        GraphicsPresetInfo(GraphicsQuality.MEDIUM, "MEDIUM", "Balanced shadows and dynamic skies"),
-        GraphicsPresetInfo(GraphicsQuality.HIGH, "HIGH", "Soft shadows and volumetric clouds"),
-        GraphicsPresetInfo(GraphicsQuality.ULTRA, "ULTRA", "Full fidelity shadows and detail")
+        GraphicsPresetInfo(GraphicsQuality.LOW, "LOW", "Max FPS • No shadows, simple sky & wet ground"),
+        GraphicsPresetInfo(GraphicsQuality.MEDIUM, "MEDIUM", "1024 shadows, dynamic clouds & basic reflections"),
+        GraphicsPresetInfo(GraphicsQuality.HIGH, "HIGH", "Soft 1536 PCF shadows, sun haze & rippled water"),
+        GraphicsPresetInfo(GraphicsQuality.ULTRA, "ULTRA", "2048 ultra-soft shadows, GI bounce & sparkling water")
     )
 
     val FPS_OPTIONS = listOf(30, 60, 90, 120)
@@ -474,56 +474,56 @@ object GameConstants {
             skyBottom = 0xd9ecfa,
             fogColor = 0xcbe0ee,
             fogDensity = 0.006f,
-            ambientSky = 0x99cbff,
-            ambientGround = 0x7c6850,
-            sunColor = 0xfff0d1,
-            sunIntensity = 2.55f,
-            sunPosition = Triple(-58f, 25f, 36f)
+            ambientSky = 0x8ec4ff,
+            ambientGround = 0x7d684f,
+            sunColor = 0xffecc4,
+            sunIntensity = 2.85f,
+            sunPosition = Triple(-58f, 24f, 36f)
         ),
         MapId.CARGO to MapConfig(
             id = MapId.CARGO,
             nameEn = "CARGO",
             nameFa = "PORT DOCKS",
             subtitleFa = "Shipping container yard with enterable warehouse, catwalks & cranes",
-            skyTop = 0x182b47,
-            skyBottom = 0x627c98,
-            fogColor = 0x32465c,
-            fogDensity = 0.0082f,
-            ambientSky = 0x739bc9,
-            ambientGround = 0x28313c,
-            sunColor = 0xffc682,
-            sunIntensity = 2.35f,
-            sunPosition = Triple(-62f, 20f, 32f)
+            skyTop = 0x162b4a,
+            skyBottom = 0x6a86a6,
+            fogColor = 0x3b526b,
+            fogDensity = 0.0076f,
+            ambientSky = 0x7ba8dc,
+            ambientGround = 0x2c3642,
+            sunColor = 0xffc074,
+            sunIntensity = 2.75f,
+            sunPosition = Triple(-62f, 18f, 30f)
         ),
         MapId.KILLHOUSE to MapConfig(
             id = MapId.KILLHOUSE,
             nameEn = "KILLHOUSE",
             nameFa = "CQB TRAINING",
             subtitleFa = "Tactical shoothouse maze, training lanes, watchtower & steel bridge",
-            skyTop = 0x2b5582,
-            skyBottom = 0xc3d6e8,
-            fogColor = 0x9fb4c7,
-            fogDensity = 0.0068f,
-            ambientSky = 0x9fc0de,
-            ambientGround = 0x52565c,
-            sunColor = 0xffeed6,
-            sunIntensity = 2.45f,
-            sunPosition = Triple(52f, 28f, -38f)
+            skyTop = 0x265486,
+            skyBottom = 0xc5daf0,
+            fogColor = 0xa2b9ce,
+            fogDensity = 0.0064f,
+            ambientSky = 0x99c0e8,
+            ambientGround = 0x565a60,
+            sunColor = 0xffe9c8,
+            sunIntensity = 2.75f,
+            sunPosition = Triple(52f, 26f, -38f)
         ),
         MapId.BAZAAR to MapConfig(
             id = MapId.BAZAAR,
             nameEn = "BAZAAR",
             nameFa = "DESERT MARKET",
             subtitleFa = "Winding sandstone alleys, two-story courtyard buildings & rooftops",
-            skyTop = 0x1d68c2,
-            skyBottom = 0xf0dbb4,
-            fogColor = 0xdec9a4,
-            fogDensity = 0.0065f,
-            ambientSky = 0xaad2ff,
-            ambientGround = 0x8c6d4a,
-            sunColor = 0xffe4ad,
-            sunIntensity = 2.65f,
-            sunPosition = Triple(-50f, 29f, -32f)
+            skyTop = 0x1a64c2,
+            skyBottom = 0xf2dcb4,
+            fogColor = 0xe0cba4,
+            fogDensity = 0.0062f,
+            ambientSky = 0x9ecbff,
+            ambientGround = 0x947049,
+            sunColor = 0xffdfa0,
+            sunIntensity = 2.95f,
+            sunPosition = Triple(-50f, 27f, -32f)
         )
     )
 

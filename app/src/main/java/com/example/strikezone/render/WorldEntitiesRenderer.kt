@@ -453,7 +453,8 @@ internal object WorldEntitiesRenderer {
         prims: PrimitiveLibrary,
         tex: TextureStore,
         unlit: UnlitProgram,
-        dc: DrawContext
+        dc: DrawContext,
+        qualityTier: Int = 2
     ) {
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glDepthMask(false)
@@ -494,11 +495,16 @@ internal object WorldEntitiesRenderer {
             }
         }
 
-        // Bullet hole impact decals (charred crater + fracture cracks oriented to surface normal)
-        GLES30.glDisable(GLES30.GL_CULL_FACE)
-        for (i in vfx.bulletDecals.indices) {
-            val d = vfx.bulletDecals[i]
-            if (!d.active) continue
+        // Bullet hole impact decals (skipped on LOW, capped on MEDIUM, full 48 on HIGH/ULTRA)
+        if (qualityTier >= 1) {
+            val maxDecals = if (qualityTier == 1) 16 else vfx.bulletDecals.size
+            var drawnDecals = 0
+            GLES30.glDisable(GLES30.GL_CULL_FACE)
+            for (i in vfx.bulletDecals.indices) {
+                val d = vfx.bulletDecals[i]
+                if (!d.active) continue
+                if (drawnDecals >= maxDecals) break
+                drawnDecals++
             val nx = d.normal.x
             val ny = d.normal.y
             val nz = d.normal.z
@@ -531,10 +537,11 @@ internal object WorldEntitiesRenderer {
                 nx, ny, nz,
                 d.pos.x + nx * 0.008f, d.pos.y + ny * 0.008f, d.pos.z + nz * 0.008f
             )
-            unlit.setObject(dc.model, tex.bulletHoleTexId, 1f, 1f, 1f, d.alpha)
-            quad.draw()
+                unlit.setObject(dc.model, tex.bulletHoleTexId, 1f, 1f, 1f, d.alpha)
+                quad.draw()
+            }
+            GLES30.glEnable(GLES30.GL_CULL_FACE)
         }
-        GLES30.glEnable(GLES30.GL_CULL_FACE)
 
         // Caliber-accurate shell casings, debris chips, blood streaks & wispy smoke/mist
         for (i in vfx.particles.indices) {
@@ -586,6 +593,7 @@ internal object WorldEntitiesRenderer {
                     }
                 }
                 ParticleKind.DEBRIS -> {
+                    if (qualityTier == 0) continue
                     Mat4.makeTranslation(dc.model, p.pos.x, p.pos.y, p.pos.z)
                     Mat4.applyEulerXYZ(dc.model, p.rot.x, p.rot.y, p.rot.z, dc.tmpMat, dc.scratch)
                     val s = p.currentScale

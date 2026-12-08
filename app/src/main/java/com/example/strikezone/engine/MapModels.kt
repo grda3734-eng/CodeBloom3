@@ -120,11 +120,23 @@ data class MapPropSpec(
     val tintB: Float = 1f
 )
 
+data class MapPuddleSpec(
+    val x: Float,
+    val y: Float,
+    val z: Float,
+    val rx: Float,
+    val rz: Float,
+    val rotY: Float = 0f,
+    val seed: Float = 0f,
+    val wetnessOnly: Boolean = false
+)
+
 data class MapBuildResult(
     val mapId: MapId,
     val boxes: List<MapBoxSpec>,
     val cylinders: List<MapCylSpec>,
     val props: List<MapPropSpec> = emptyList(),
+    val puddles: List<MapPuddleSpec> = emptyList(),
     val colliders: List<ColliderBox>,
     val blueSpawns: List<Vec3>,
     val redSpawns: List<Vec3>,
@@ -132,4 +144,27 @@ data class MapBuildResult(
     val waypoints: List<Vec3>,
     val coverPoints: List<Vec3>,
     val worldBounds: WorldBounds
-)
+) {
+    /**
+     * Returns 0 if dry, 1 if on damp outer rim / wet-only patch, 2 if standing in water puddle.
+     */
+    fun getWaterLevelAt(px: Float, py: Float, pz: Float): Int {
+        var best = 0
+        for (i in puddles.indices) {
+            val p = puddles[i]
+            val dy = py - p.y
+            if (dy < -0.28f || dy > 0.35f) continue
+            val dx = px - p.x
+            val dz = pz - p.z
+            val c = kotlin.math.cos(-p.rotY)
+            val s = kotlin.math.sin(-p.rotY)
+            val lx = (dx * c - dz * s) / p.rx
+            val lz = (dx * s + dz * c) / p.rz
+            val r2 = lx * lx + lz * lz
+            if (r2 > 0.78f) continue
+            if (!p.wetnessOnly && r2 < 0.46f) return 2
+            if (r2 < 0.72f) best = 1
+        }
+        return best
+    }
+}

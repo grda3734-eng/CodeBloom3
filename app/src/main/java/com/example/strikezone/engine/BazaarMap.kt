@@ -118,11 +118,18 @@ internal fun buildBazaarMap(): MapBuildResult {
     b.addWoodPalletStack(-2.5f, 0f, -9.1f, count = 1, rotY = 0.08f)
     b.addWoodPalletStack(2.5f, 0f, 9.1f, count = 1, rotY = -0.08f)
 
+    // Subtle courtyard & market stall water-drain puddles
+    b.addPuddle(-4.2f, 0.8f, 2.7f, 1.9f, rotY = 0.36f, seed = 61.5f)
+    b.addPuddle(4.0f, -1.2f, 2.5f, 1.8f, rotY = -0.44f, seed = 63.2f)
+    b.addPuddle(-11.8f, -7.8f, 2.6f, 1.9f, rotY = 0.22f, seed = 64.8f)
+    b.addPuddle(11.6f, 7.6f, 2.4f, 1.8f, rotY = -0.28f, seed = 66.1f, wetnessOnly = true)
+
     return MapBuildResult(
         mapId = MapId.BAZAAR,
         boxes = b.boxes,
         cylinders = b.cylinders,
         props = b.props,
+        puddles = b.puddles,
         colliders = b.colliders,
         blueSpawns = listOf(Vec3(-34f, 0f, -8f), Vec3(-34f, 0f, 8f), Vec3(-32f, 0f, -18f), Vec3(-32f, 0f, 18f)),
         redSpawns = listOf(Vec3(34f, 0f, 8f), Vec3(34f, 0f, -8f), Vec3(32f, 0f, 18f), Vec3(32f, 0f, -18f)),

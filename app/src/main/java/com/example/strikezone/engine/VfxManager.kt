@@ -143,6 +143,10 @@ class VFXManager {
         DiamondShardItem(colorVariant = idx % 3, isSpike = idx % 2 != 0)
     }
 
+    // 8 interactive water ripples packed as (worldX, worldY, worldZ, ageSec; age < 0 = inactive)
+    val waterRipples = FloatArray(32) { idx -> if (idx % 4 == 3) -1f else 0f }
+    private var nextRippleCursor = 0
+
     private var nextDecalCursor = 0
     private var nextBlastCursor = 0
     private var nextTracerCursor = 0
@@ -959,6 +963,50 @@ class VFXManager {
             s.emissivePulse = (1.65f + sin(s.age * 16f + i) * 0.45f) * fadeOut
             s.currentScale = s.baseScale * (0.25f + 0.75f * fadeOut)
         }
+        for (i in 0 until 8) {
+            val ageIdx = i * 4 + 3
+            val age = waterRipples[ageIdx]
+            if (age >= 0f) {
+                val next = age + dt
+                waterRipples[ageIdx] = if (next > 1.85f) -1f else next
+            }
+        }
+    }
+
+    fun spawnWaterRipple(x: Float, y: Float, z: Float, countDroplets: Int = 6, strength: Float = 1f) {
+        val base = nextRippleCursor * 4
+        nextRippleCursor = (nextRippleCursor + 1) % 8
+        waterRipples[base] = x
+        waterRipples[base + 1] = y
+        waterRipples[base + 2] = z
+        waterRipples[base + 3] = 0f
+
+        // Fine translucent sparkling water splash droplets (reuses velocity-aligned streak path)
+        for (i in 0 until countDroplets) {
+            val slot = allocDynamicParticle() ?: break
+            slot.kind = ParticleKind.BLOOD
+            slot.active = true
+            slot.age = 0f
+            slot.maxAge = 0.24f + Random.nextFloat() * 0.18f
+            slot.gravity = 11.5f
+            slot.drag = 0.9f
+            slot.isMythic = false
+            slot.hasBounced = true
+            val ang = Random.nextFloat() * piF * 2f
+            val hSpd = (0.85f + Random.nextFloat() * 1.85f) * strength
+            slot.pos.set(x + cos(ang) * 0.09f, y + 0.04f, z + sin(ang) * 0.09f)
+            slot.vel.set(cos(ang) * hSpd, (1.45f + Random.nextFloat() * 2.15f) * strength, sin(ang) * hSpd)
+            slot.rot.set(0f, 0f, 0f)
+            slot.rotVel.set(0f, 0f, 0f)
+            slot.startScale = (0.48f + Random.nextFloat() * 0.45f) * strength
+            slot.endScale = 0.14f
+            slot.currentScale = slot.startScale
+            slot.baseAlpha = 0.62f
+            slot.alpha = 0.62f
+            slot.colorR = 0.84f
+            slot.colorG = 0.91f
+            slot.colorB = 0.98f
+        }
     }
 
     fun clear() {
@@ -967,5 +1015,6 @@ class VFXManager {
         bulletDecals.forEach { it.active = false }
         particles.forEach { it.active = false }
         diamondShards.forEach { it.active = false }
+        for (i in 0 until 8) waterRipples[i * 4 + 3] = -1f
     }
 }

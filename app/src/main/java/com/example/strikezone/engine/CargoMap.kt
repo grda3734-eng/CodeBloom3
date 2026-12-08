@@ -123,11 +123,25 @@ internal fun buildCargoMap(): MapBuildResult {
     b.addDetailedBarrel(-17f, 0f, 0f, MatTag.BARREL_HAZARD)
     b.addDetailedBarrel(17f, 0f, 0f, MatTag.BARREL_BLUE)
 
+    // Rain-slicked port dock puddles & damp asphalt zones (catch the low golden-hour sun)
+    b.addPuddle(-29.5f, 11.5f, 4.2f, 2.9f, rotY = 0.35f, seed = 1.1f)
+    b.addPuddle(-26.0f, -2.5f, 3.8f, 2.6f, rotY = -0.28f, seed = 2.4f)
+    b.addPuddle(-14.5f, 4.8f, 4.4f, 3.1f, rotY = 0.52f, seed = 3.7f)
+    b.addPuddle(-13.8f, -10.4f, 3.6f, 2.5f, rotY = -0.45f, seed = 4.9f)
+    b.addPuddle(-1.2f, -14.8f, 5.1f, 3.3f, rotY = 0.14f, seed = 6.2f)
+    b.addPuddle(1.5f, 14.6f, 4.8f, 3.2f, rotY = -0.22f, seed = 7.5f)
+    b.addPuddle(14.2f, -4.6f, 4.3f, 3.0f, rotY = 0.44f, seed = 8.8f)
+    b.addPuddle(13.6f, 10.2f, 3.5f, 2.4f, rotY = -0.38f, seed = 10.1f)
+    b.addPuddle(27.5f, -7.8f, 4.0f, 2.8f, rotY = 0.31f, seed = 11.4f)
+    b.addPuddle(-31.5f, -14.5f, 3.8f, 2.7f, rotY = 0.18f, seed = 12.7f, wetnessOnly = true)
+    b.addPuddle(31.0f, 14.2f, 3.9f, 2.6f, rotY = -0.24f, seed = 14.0f, wetnessOnly = true)
+
     return MapBuildResult(
         mapId = MapId.CARGO,
         boxes = b.boxes,
         cylinders = b.cylinders,
         props = b.props,
+        puddles = b.puddles,
         colliders = b.colliders,
         blueSpawns = listOf(Vec3(-36f, 0f, 16f), Vec3(-36f, 0f, 0f), Vec3(-35f, 0f, -19f), Vec3(-30f, 0f, 19f)),
         redSpawns = listOf(Vec3(36f, 0f, -14f), Vec3(36f, 0f, 0f), Vec3(35f, 0f, 19f), Vec3(34.5f, 0f, -10.5f)),

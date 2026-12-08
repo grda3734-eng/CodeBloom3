@@ -94,11 +94,20 @@ internal fun buildKillhouseMap(): MapBuildResult {
     b.addWoodPalletStack(-24.0f, 0f, -13.0f, count = 2, rotY = 0.32f)
     b.addWoodPalletStack(24.0f, 0f, 13.0f, count = 2, rotY = -0.32f)
 
+    // Concrete drainage puddles in open training lanes
+    b.addPuddle(-15.2f, 7.8f, 3.6f, 2.5f, rotY = 0.30f, seed = 41.2f)
+    b.addPuddle(15.0f, -8.2f, 3.5f, 2.6f, rotY = -0.27f, seed = 42.9f)
+    b.addPuddle(-14.2f, -13.8f, 3.9f, 2.7f, rotY = 0.55f, seed = 44.3f)
+    b.addPuddle(14.0f, 14.0f, 3.8f, 2.5f, rotY = -0.48f, seed = 45.7f)
+    b.addPuddle(-25.8f, 2.5f, 3.3f, 2.3f, rotY = 0.14f, seed = 47.1f)
+    b.addPuddle(25.6f, -2.2f, 3.2f, 2.4f, rotY = -0.18f, seed = 48.6f, wetnessOnly = true)
+
     return MapBuildResult(
         mapId = MapId.KILLHOUSE,
         boxes = b.boxes,
         cylinders = b.cylinders,
         props = b.props,
+        puddles = b.puddles,
         colliders = b.colliders,
         blueSpawns = listOf(Vec3(-32f, 0f, -6f), Vec3(-32f, 0f, 6f), Vec3(-29f, 0f, -19f), Vec3(-29f, 0f, 19f)),
         redSpawns = listOf(Vec3(32f, 0f, 6f), Vec3(32f, 0f, -6f), Vec3(29f, 0f, 19f), Vec3(29f, 0f, -19f)),

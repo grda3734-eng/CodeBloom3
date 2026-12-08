@@ -45,7 +45,7 @@ class SkyProgram {
     private val uSunColor: Int
     private val uTime: Int
     private val uCloudCoverage: Int
-    private val uHighDetail: Int
+    private val uQualityTier: Int
 
     init {
         val vs = """
@@ -74,7 +74,7 @@ class SkyProgram {
             uniform vec3 uSunColor;
             uniform float uTime;
             uniform float uCloudCoverage;
-            uniform int uHighDetail;
+            uniform int uQualityTier;
             out vec4 fragColor;
 
             const mat2 OCT_ROT = mat2(0.80, -0.60, 0.60, 0.80);
@@ -213,22 +213,22 @@ class SkyProgram {
                 vec3 sunHaloCol = mix(sunLin, vec3(1.0, 0.95, 0.86), 0.35);
                 sky += sunHaloCol * (mieWide + mieMid * 0.85 + mieTight * 0.55) * aboveHorizonMask;
 
-                // 2. High-altitude cirrus + low/mid volumetric-lit cumulus clouds
+                // 2. High-altitude cirrus + low/mid volumetric-lit cumulus clouds (scaled by uQualityTier)
                 float cloudOccAtRay = 0.0;
-                if (h > 0.001) {
+                if (h > 0.001 && uQualityTier >= 1) {
                     float horizonFade = smoothstep(0.005, 0.14, h);
                     float distFadeFar = smoothstep(0.002, 0.075, h);
 
-                    // High-altitude feathery cirrus layer (subtle parallax)
-                    if (uHighDetail == 1) {
+                    // High-altitude feathery cirrus layer (HIGH & ULTRA)
+                    if (uQualityTier >= 2) {
                         float dHigh = domeIntersectDist(h, 5.4);
                         vec2 uvHigh = worldDir.xz * (dHigh * 0.052);
                         float cirrus = sampleCirrus(uvHigh, uTime) * (0.55 + 0.45 * uCloudCoverage);
                         cirrus *= horizonFade;
                         if (cirrus > 0.002) {
-                            float cirrusPhase = 0.75 + 0.85 * pow(sunDot, 5.0);
-                            vec3 cirrusCol = mix(botLin * 1.15, sunLin * 1.55, 0.52) * cirrusPhase;
-                            sky = mix(sky, cirrusCol, cirrus * 0.62);
+                            float cirrusPhase = 0.75 + 0.90 * pow(sunDot, 5.0);
+                            vec3 cirrusCol = mix(botLin * 1.15, sunLin * 1.62, 0.54) * cirrusPhase;
+                            sky = mix(sky, cirrusCol, cirrus * 0.64);
                             cloudOccAtRay = max(cloudOccAtRay, cirrus * 0.35);
                         }
                     }
@@ -236,40 +236,39 @@ class SkyProgram {
                     // Main puffy cumulus cloud layer on curved dome
                     float dLow = domeIntersectDist(h, 2.05);
                     vec2 uvLow = worldDir.xz * (dLow * 0.125);
-                    int octs = (uHighDetail == 1) ? 5 : 3;
+                    int octs = (uQualityTier >= 2) ? 5 : 3;
                     float dens = sampleCumulus(uvLow, uTime, uCloudCoverage, octs);
 
                     if (dens > 0.003) {
-                        // Directional 3-tap self-shadowing march toward the sun
+                        // Directional self-shadowing march toward the sun
                         vec2 sunStep = sunXZ * mix(0.24, 0.10, sunElev);
                         float occ = 0.0;
                         occ += sampleCumulus(uvLow + sunStep * 0.55, uTime, uCloudCoverage, max(2, octs - 2)) * 0.48;
                         occ += sampleCumulus(uvLow + sunStep * 1.25, uTime, uCloudCoverage, max(2, octs - 2)) * 0.34;
-                        if (uHighDetail == 1) {
+                        if (uQualityTier >= 2) {
                             occ += sampleCumulus(uvLow + sunStep * 2.20, uTime, uCloudCoverage, 2) * 0.22;
                         }
 
                         // Beer-Lambert light transmittance + soft powder scattering
                         float lightEnergy = exp(-occ * 1.65);
                         float powder = 1.0 - exp(-dens * 2.8);
-                        float litFactor = clamp(lightEnergy * (0.48 + 0.62 * powder), 0.12, 1.25);
+                        float litFactor = clamp(lightEnergy * (0.48 + 0.62 * powder), 0.12, 1.28);
 
                         // Forward-scattering silver lining around cloud rims near the sun
-                        float silverPhase = hgPhase(rawSunDot, 0.76) * 0.55 + pow(sunDot, 12.0) * 0.95;
+                        float silverBoost = (uQualityTier >= 3) ? 1.15 : 0.82;
+                        float silverPhase = hgPhase(rawSunDot, 0.78) * 0.58 + pow(sunDot, 12.0) * 0.98;
                         float edgeRim = (1.0 - dens * 0.72) * exp(-occ * 0.85);
-                        vec3 silverLining = sunLin * vec3(1.15, 1.06, 0.94) * silverPhase * edgeRim * 0.85;
+                        vec3 silverLining = sunLin * vec3(1.16, 1.07, 0.94) * silverPhase * edgeRim * silverBoost;
 
                         // Natural cloud palette: crisp sunlit crests + soft cool sky-lit undersides
-                        vec3 cloudShadowCol = mix(topLin * 0.58 + botLin * 0.32, fogLin * 0.78, 0.38);
-                        // Slight warm bounce on low-sun maps (e.g., Cargo golden hour)
-                        cloudShadowCol = mix(cloudShadowCol, cloudShadowCol * vec3(0.95, 0.92, 1.04), 0.4);
-                        vec3 cloudLitCol = mix(vec3(1.18, 1.18, 1.20), sunLin * 1.55, 0.58 + 0.22 * goldenFactor);
+                        vec3 cloudShadowCol = mix(topLin * 0.56 + botLin * 0.32, fogLin * 0.76, 0.36);
+                        cloudShadowCol = mix(cloudShadowCol, cloudShadowCol * vec3(0.92, 0.94, 1.08), 0.45);
+                        vec3 cloudLitCol = mix(vec3(1.20, 1.19, 1.18), sunLin * 1.62, 0.60 + 0.22 * goldenFactor);
 
                         vec3 cloudCol = mix(cloudShadowCol, cloudLitCol, clamp(litFactor, 0.0, 1.0));
                         cloudCol += silverLining;
 
-                        // Atmospheric perspective blends distant horizon clouds smoothly into sky haze
-                        vec3 horizonTint = mix(botLin, warmHorizon * 0.92, pow(azimuthSun, 2.0) * 0.38 * goldenFactor);
+                        vec3 horizonTint = mix(botLin, warmHorizon * 0.94, pow(azimuthSun, 2.0) * 0.42 * goldenFactor);
                         cloudCol = mix(horizonTint, cloudCol, smoothstep(0.01, 0.22, h));
 
                         float alpha = clamp(dens * 0.94, 0.0, 0.95) * distFadeFar;
@@ -280,41 +279,45 @@ class SkyProgram {
 
                 // 3. Natural limb-darkened Sun disk + optical corona + subtle glare rays
                 float sunVis = (1.0 - cloudOccAtRay * 0.92) * aboveHorizonMask;
-                if (sunDot > 0.88) {
-                    // Subtle limb-darkened solar disc (~0.65 deg apparent radius)
-                    float diskEdge = smoothstep(0.99915, 0.99968, rawSunDot);
-                    float diskCore = smoothstep(0.99950, 0.99992, rawSunDot);
-                    vec3 diskCol = mix(sunLin * vec3(1.4, 1.05, 0.72), vec3(4.2, 4.0, 3.65), diskCore);
-                    sky += diskCol * diskEdge * (2.6 * sunVis);
+                if (sunDot > 0.86) {
+                    float diskEdge = smoothstep(0.99905, 0.99965, rawSunDot);
+                    float diskCore = smoothstep(0.99945, 0.99990, rawSunDot);
+                    vec3 diskCol = mix(sunLin * vec3(1.5, 1.10, 0.72), vec3(4.8, 4.5, 4.0), diskCore);
+                    sky += diskCol * diskEdge * (2.8 * sunVis);
 
-                    // Hot inner corona (partially shines through thin clouds for realism)
-                    float corona = pow(sunDot, 180.0) * 1.15 + pow(sunDot, 42.0) * 0.32;
+                    // Hot inner corona (partially shines through thin clouds)
+                    float coronaBoost = (uQualityTier >= 3) ? 1.38 : ((uQualityTier >= 2) ? 1.15 : 0.75);
+                    float corona = (pow(sunDot, 160.0) * 1.25 + pow(sunDot, 36.0) * 0.36) * coronaBoost;
                     sky += sunHaloCol * corona * mix(0.28, 1.0, sunVis);
 
-                    // Very gentle soft optical diffraction rays around the sun
-                    if (uHighDetail == 1 && sunDot > 0.94) {
+                    // Soft optical solar diffraction rays (HIGH & ULTRA)
+                    if (uQualityTier >= 2 && sunDot > 0.93) {
                         vec3 sunRight = normalize(cross(vec3(0.0, 1.0, 0.0), sunDir));
                         vec3 sunUp = cross(sunDir, sunRight);
                         vec3 off = worldDir - sunDir * rawSunDot;
                         float ang = atan(dot(off, sunUp), dot(off, sunRight));
                         float rays = pow(abs(cos(ang * 3.0 + 0.35)), 8.0) * 0.55
                                    + pow(abs(cos(ang * 6.0 - 0.50)), 14.0) * 0.45;
-                        float rayFalloff = pow(sunDot, 95.0) * (1.0 - diskEdge * 0.5);
-                        sky += sunHaloCol * rays * rayFalloff * 0.36 * sunVis;
+                        float rayFalloff = pow(sunDot, (uQualityTier >= 3) ? 72.0 : 98.0) * (1.0 - diskEdge * 0.45);
+                        float rayAmp = (uQualityTier >= 3) ? 0.52 : 0.34;
+                        sky += sunHaloCol * rays * rayFalloff * rayAmp * sunVis;
                     }
                 }
 
-                // 4. Seamless transition below horizon into world fog color (matches PbrProgram)
+                // 4. Seamless transition below horizon into world fog color
                 float belowBlend = smoothstep(-0.14, 0.032, h);
                 vec3 lowerHaze = mix(fogLin * 0.82, fogLin, smoothstep(-0.26, 0.0, h));
                 sky = mix(lowerHaze, sky, belowBlend);
 
-                // ACES Filmic tone mapping + gamma + subtle dither to prevent 8-bit banding
+                // ACES Filmic tone mapping + gamma + subtle dither
                 vec3 x = max(sky, vec3(0.0));
                 vec3 mapped = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
                 vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
-                float dither = (hash21(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
-                fragColor = vec4(clamp(srgb + dither, 0.0, 1.0), 1.0);
+                if (uQualityTier >= 2) {
+                    float dither = (hash21(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
+                    srgb += dither;
+                }
+                fragColor = vec4(clamp(srgb, 0.0, 1.0), 1.0);
             }
         """.trimIndent()
 
@@ -328,7 +331,7 @@ class SkyProgram {
         uSunColor = GLES30.glGetUniformLocation(programId, "uSunColor")
         uTime = GLES30.glGetUniformLocation(programId, "uTime")
         uCloudCoverage = GLES30.glGetUniformLocation(programId, "uCloudCoverage")
-        uHighDetail = GLES30.glGetUniformLocation(programId, "uHighDetail")
+        uQualityTier = GLES30.glGetUniformLocation(programId, "uQualityTier")
     }
 
     fun setUniforms(
@@ -341,7 +344,7 @@ class SkyProgram {
         sunR: Float = 1f, sunG: Float = 0.94f, sunB: Float = 0.82f,
         timeSec: Float = 0f,
         cloudCoverage: Float = 0.48f,
-        highDetail: Boolean = true
+        qualityTier: Int = 2
     ) {
         GLES30.glUseProgram(programId)
         GLES30.glUniformMatrix4fv(uInvProj, 1, false, invProj, 0)
@@ -353,7 +356,7 @@ class SkyProgram {
         GLES30.glUniform3f(uSunColor, sunR, sunG, sunB)
         GLES30.glUniform1f(uTime, timeSec)
         GLES30.glUniform1f(uCloudCoverage, cloudCoverage)
-        GLES30.glUniform1i(uHighDetail, if (highDetail) 1 else 0)
+        GLES30.glUniform1i(uQualityTier, qualityTier.coerceIn(0, 3))
     }
 
     fun dispose() = GLES30.glDeleteProgram(programId)
@@ -424,6 +427,9 @@ class PbrProgram {
     private val uRoughness: Int
     private val uBumpScale: Int
     private val uShadowsEnabled: Int
+    private val uShadowTexelSize: Int
+    private val uQualityTier: Int
+    private val uHorizonColor: Int
     private val uIsWater: Int
     private val uTime: Int
     private val uMuzzlePos: Int
@@ -483,6 +489,9 @@ class PbrProgram {
             uniform float uRoughness;
             uniform float uBumpScale;
             uniform int uShadowsEnabled;
+            uniform float uShadowTexelSize;
+            uniform int uQualityTier;
+            uniform vec3 uHorizonColor;
             uniform int uIsWater;
             uniform float uTime;
             uniform vec3 uMuzzlePos;
@@ -490,7 +499,33 @@ class PbrProgram {
 
             out vec4 fragColor;
 
-            vec3 perturbNormal(vec3 N, vec3 V, vec2 texcoord, vec2 normalXY) {
+            // 16-tap Vogel / Poisson disk for smooth natural soft shadow penumbra
+            const vec2 POISSON_16[16] = vec2[16](
+                vec2(-0.94201624, -0.39906216),
+                vec2( 0.94558609, -0.76890725),
+                vec2(-0.09418410, -0.92938870),
+                vec2( 0.34495938,  0.29387760),
+                vec2(-0.91588581,  0.45771432),
+                vec2(-0.81544232, -0.87912464),
+                vec2(-0.38277543,  0.27676845),
+                vec2( 0.97484398,  0.75648379),
+                vec2( 0.44323325, -0.97511554),
+                vec2( 0.53742981, -0.47373420),
+                vec2(-0.26496911, -0.41893023),
+                vec2( 0.79197514,  0.19090188),
+                vec2(-0.24188840,  0.99706507),
+                vec2(-0.81409955,  0.91437590),
+                vec2( 0.19984126,  0.78641367),
+                vec2( 0.14383161, -0.14100790)
+            );
+
+            // Interleaved gradient noise (Jimenez) for flicker-free per-pixel Poisson rotation
+            float interleavedNoise(vec2 p) {
+                vec3 magic = vec3(0.06711056, 0.00583715, 52.9829189);
+                return fract(magic.z * fract(dot(p, magic.xy)));
+            }
+
+            vec3 perturbNormal(vec3 N, vec3 V, vec2 texcoord, vec2 normalXY, float scale) {
                 vec3 dp1 = dFdx(-V);
                 vec3 dp2 = dFdy(-V);
                 vec2 duv1 = dFdx(texcoord);
@@ -500,49 +535,105 @@ class PbrProgram {
                 vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
                 vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
                 float invmax = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-6);
-                vec2 nxy = (normalXY * 2.0 - 1.0) * uBumpScale;
+                vec2 nxy = (normalXY * 2.0 - 1.0) * scale;
                 float nz = sqrt(max(0.01, 1.0 - dot(nxy, nxy)));
                 mat3 tbn = mat3(T * invmax, B * invmax, N);
                 return normalize(tbn * vec3(nxy, nz));
             }
 
             float computeShadow(vec3 N, vec3 L) {
-                if (uShadowsEnabled == 0) return 1.0;
+                if (uShadowsEnabled == 0 || uQualityTier == 0) return 1.0;
                 vec3 proj = vLightSpacePos.xyz / max(0.0001, vLightSpacePos.w);
                 proj = proj * 0.5 + 0.5;
                 if (proj.z > 1.0 || proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0) return 1.0;
-                float bias = max(0.0009, 0.0032 * (1.0 - max(0.0, dot(N, L))));
-                float texel = 1.0 / 1024.0;
-                float shadow = 0.0;
-                for (int x = -1; x <= 1; x++) {
-                    for (int y = -1; y <= 1; y++) {
-                        float d = texture(uShadowMap, proj.xy + vec2(float(x), float(y)) * texel).r;
-                        shadow += (proj.z - bias > d) ? 0.34 : 1.0;
+
+                // Smooth fade near shadow frustum borders so shadows never pop in/out harshly
+                float edgeDist = min(min(proj.x, 1.0 - proj.x), min(proj.y, 1.0 - proj.y));
+                float edgeFade = smoothstep(0.0, 0.11, edgeDist);
+
+                float cosTheta = max(0.0, dot(N, L));
+                // Clean slope-scaled bias matched to actual shadow texel resolution
+                float bias = max(0.00045, (0.0019 * (1.0 - cosTheta)) * (uShadowTexelSize * 1024.0 + 0.35));
+                float texel = uShadowTexelSize;
+
+                float ang = interleavedNoise(gl_FragCoord.xy) * 6.2831853;
+                float ca = cos(ang);
+                float sa = sin(ang);
+                mat2 rot = mat2(ca, -sa, sa, ca);
+
+                float vis = 0.0;
+                if (uQualityTier == 1) {
+                    // MEDIUM: crisp 4-tap rotated PCF
+                    float radius = texel * 1.45;
+                    for (int i = 0; i < 4; i++) {
+                        vec2 off = (rot * POISSON_16[i * 4]) * radius;
+                        float d = texture(uShadowMap, proj.xy + off).r;
+                        vis += (proj.z - bias > d) ? 0.0 : 1.0;
                     }
+                    vis *= 0.25;
+                } else if (uQualityTier == 2) {
+                    // HIGH: silky 9-tap rotated Poisson disk soft PCF
+                    float radius = texel * 2.15;
+                    for (int i = 0; i < 9; i++) {
+                        vec2 off = (rot * POISSON_16[i]) * radius;
+                        float d = texture(uShadowMap, proj.xy + off).r;
+                        vis += (proj.z - bias > d) ? 0.0 : 1.0;
+                    }
+                    vis /= 9.0;
+                } else {
+                    // ULTRA: 16-tap wide natural penumbra soft PCF
+                    float radius = texel * 2.85;
+                    for (int i = 0; i < 16; i++) {
+                        vec2 off = (rot * POISSON_16[i]) * radius;
+                        float d = texture(uShadowMap, proj.xy + off).r;
+                        vis += (proj.z - bias > d) ? 0.0 : 1.0;
+                    }
+                    vis *= 0.0625;
                 }
-                return shadow / 9.0;
+                return mix(1.0, vis, edgeFade);
             }
 
             void main() {
                 vec2 sampleUv = vUv;
                 if (uIsWater == 1) {
-                    sampleUv += vec2(uTime * 0.035, uTime * 0.022);
+                    sampleUv += vec2(uTime * 0.032, uTime * 0.020);
                 }
 
                 vec4 texel = texture(uMap, sampleUv);
-                vec4 pbrSample = texture(uPbrMap, sampleUv);
                 vec3 albedoSrgb = texel.rgb * uTint;
                 vec3 albedo = pow(max(albedoSrgb, vec3(0.0001)), vec3(2.2));
 
                 vec3 V = normalize(uCameraPos - vWorldPos);
                 vec3 N0 = normalize(vNormal);
                 if (!gl_FrontFacing) N0 = -N0;
-                vec3 N = (uBumpScale > 0.01) ? perturbNormal(N0, V, sampleUv, pbrSample.xy) : N0;
+                vec3 L = normalize(uSunDir);
+
+                // LOW tier fast path: clean lightweight lighting for maximum FPS
+                if (uQualityTier == 0) {
+                    float ndotl = max(0.0, dot(N0, L));
+                    vec3 H = normalize(L + V);
+                    float specPow = mix(48.0, 6.0, clamp(uRoughness, 0.05, 0.99));
+                    float specAmt = pow(max(0.0, dot(N0, H)), specPow) * (1.0 - uRoughness * 0.85) * 0.35;
+                    float hemi = N0.y * 0.5 + 0.5;
+                    vec3 env = mix(uGroundColor, uSkyColor, hemi);
+                    vec3 color = env * albedo * 0.98 + (albedo * (ndotl / 3.14159) + vec3(specAmt)) * uSunColor * 0.92 + uEmissive;
+                    if (uFogDensity > 0.0001) {
+                        float dist = length(uCameraPos - vWorldPos);
+                        float fogFactor = clamp(1.0 - exp(-uFogDensity * uFogDensity * dist * dist), 0.0, 0.90);
+                        color = mix(color, uFogColor, fogFactor);
+                    }
+                    vec3 mapped = clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), 0.0, 1.0);
+                    fragColor = vec4(pow(mapped, vec3(1.0 / 2.2)), uOpacity * texel.a);
+                    return;
+                }
+
+                vec4 pbrSample = texture(uPbrMap, sampleUv);
+                float bumpMult = (uQualityTier == 1) ? 0.72 : ((uQualityTier == 2) ? 1.0 : 1.22);
+                vec3 N = (uBumpScale > 0.01) ? perturbNormal(N0, V, sampleUv, pbrSample.xy, uBumpScale * bumpMult) : N0;
 
                 float rough = clamp(uRoughness * (0.50 + pbrSample.z * 0.90), 0.05, 0.99);
-                float ao = mix(0.46, 1.0, pbrSample.w);
+                float ao = mix((uQualityTier >= 3) ? 0.38 : 0.48, 1.0, pbrSample.w);
 
-                vec3 L = normalize(uSunDir);
                 vec3 H = normalize(L + V);
                 float ndotl = max(0.0, dot(N, L));
                 float ndotv = max(0.001, dot(N, V));
@@ -565,14 +656,41 @@ class PbrProgram {
                 vec3 diff = kD * albedo / 3.14159;
 
                 float shadow = computeShadow(N0, L);
-                float specOcc = mix(0.48, 1.0, pbrSample.w);
+                float specOcc = mix(0.45, 1.0, pbrSample.w);
+                // Direct warm sunlight occluded smoothly by natural soft shadow
                 vec3 direct = (diff + spec * specOcc) * uSunColor * ndotl * shadow;
 
-                // Hemisphere + cavity-occluded rim specular environment
-                float hemi = N.y * 0.5 + 0.5;
-                vec3 env = mix(uGroundColor, uSkyColor, hemi);
-                vec3 ambient = env * albedo * 0.86 * ao;
-                vec3 refl = F0 * env * (1.0 - rough * 0.72) * 0.62 * specOcc;
+                // Physically-grounded 3-band Hemisphere GI (cool zenith sky, luminous horizon, warm bounced ground)
+                float upMix = clamp(N.y, 0.0, 1.0);
+                float downMix = clamp(-N.y, 0.0, 1.0);
+                vec3 env = mix(uHorizonColor * 0.72, uSkyColor * 1.08, pow(upMix, 0.75));
+                env = mix(env, uGroundColor * 0.92, pow(downMix, 0.75));
+
+                // Subtle warm indirect sun-bounce on shadowed/opposite faces (HIGH & ULTRA)
+                if (uQualityTier >= 2) {
+                    float backBounce = max(0.0, dot(N, normalize(vec3(-L.x, 0.25, -L.z)))) * 0.16;
+                    float warmGroundBounce = (1.0 - abs(N.y)) * 0.12;
+                    vec3 giBounce = uSunColor * uGroundColor * (backBounce + warmGroundBounce) * ((uQualityTier >= 3) ? 1.18 : 0.85);
+                    // Cool sky ambient tint specifically inside cast shadows for photographic realism
+                    vec3 shadowSkyTint = mix(vec3(0.84, 0.92, 1.12), vec3(1.0), shadow);
+                    env = env * shadowSkyTint + giBounce;
+                }
+
+                vec3 ambient = env * albedo * 0.92 * ao;
+
+                // Grazing Fresnel environment reflection (sky/horizon bounce on metals, wet surfaces, water)
+                float viewFresnel = pow(1.0 - ndotv, 5.0);
+                vec3 envF = F0 + (max(vec3(1.0 - rough), F0) - F0) * viewFresnel;
+                vec3 R = reflect(-V, N);
+                vec3 reflEnv = mix(uGroundColor * 0.65, mix(uHorizonColor * 0.85, uSkyColor * 1.15, clamp(R.y * 1.4, 0.0, 1.0)), smoothstep(-0.15, 0.15, R.y));
+                float reflStrength = (uQualityTier >= 3) ? 0.78 : ((uQualityTier == 2) ? 0.64 : 0.45);
+                vec3 refl = envF * reflEnv * (1.0 - rough * 0.72) * reflStrength * specOcc;
+
+                // Enhanced sparkling solar reflection on water boxes (e.g., Harbor/Fountain)
+                if (uIsWater == 1 && uQualityTier >= 1) {
+                    float sunGlint = pow(max(0.0, dot(R, L)), (uQualityTier >= 3) ? 260.0 : 120.0);
+                    refl += uSunColor * sunGlint * 1.85 * shadow;
+                }
 
                 // Dynamic Muzzle Light
                 vec3 pToLight = uMuzzlePos - vWorldPos;
@@ -584,16 +702,26 @@ class PbrProgram {
 
                 vec3 color = ambient + direct + refl + muzzleLit + uEmissive;
 
+                // Atmospheric distance fog with directional Mie sun-glare inscattering (HIGH & ULTRA)
                 if (uFogDensity > 0.0001) {
                     float dist = length(uCameraPos - vWorldPos);
                     float fogFactor = clamp(1.0 - exp(-uFogDensity * uFogDensity * dist * dist), 0.0, 0.92);
-                    color = mix(color, uFogColor, fogFactor);
+                    vec3 fogCol = uFogColor;
+                    if (uQualityTier >= 2) {
+                        float sunScatter = pow(max(0.0, dot(-V, L)), 6.0);
+                        float scatterAmt = (uQualityTier >= 3) ? 0.42 : 0.26;
+                        fogCol = mix(fogCol, uSunColor * 0.56 + uHorizonColor * 0.44, sunScatter * scatterAmt);
+                    }
+                    color = mix(color, fogCol, fogFactor);
                 }
 
-                // ACES Filmic tone mapping & gamma
+                // ACES Filmic tone mapping + gamma + subtle anti-banding dither on HIGH/ULTRA
                 vec3 mapped = clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), 0.0, 1.0);
                 vec3 outSrgb = pow(mapped, vec3(1.0 / 2.2));
-                fragColor = vec4(outSrgb, uOpacity * texel.a);
+                if (uQualityTier >= 2) {
+                    outSrgb += (interleavedNoise(gl_FragCoord.xy) - 0.5) / 255.0;
+                }
+                fragColor = vec4(clamp(outSrgb, 0.0, 1.0), uOpacity * texel.a);
             }
         """.trimIndent()
 
@@ -619,6 +747,9 @@ class PbrProgram {
         uRoughness = GLES30.glGetUniformLocation(programId, "uRoughness")
         uBumpScale = GLES30.glGetUniformLocation(programId, "uBumpScale")
         uShadowsEnabled = GLES30.glGetUniformLocation(programId, "uShadowsEnabled")
+        uShadowTexelSize = GLES30.glGetUniformLocation(programId, "uShadowTexelSize")
+        uQualityTier = GLES30.glGetUniformLocation(programId, "uQualityTier")
+        uHorizonColor = GLES30.glGetUniformLocation(programId, "uHorizonColor")
         uIsWater = GLES30.glGetUniformLocation(programId, "uIsWater")
         uTime = GLES30.glGetUniformLocation(programId, "uTime")
         uMuzzlePos = GLES30.glGetUniformLocation(programId, "uMuzzlePos")
@@ -639,7 +770,12 @@ class PbrProgram {
         shadowTexId: Int,
         timeSec: Float,
         muzzleX: Float, muzzleY: Float, muzzleZ: Float,
-        muzzleR: Float, muzzleG: Float, muzzleB: Float
+        muzzleR: Float, muzzleG: Float, muzzleB: Float,
+        shadowMapSize: Int = 1024,
+        qualityTier: Int = 2,
+        horizonR: Float = fogR,
+        horizonG: Float = fogG,
+        horizonB: Float = fogB
     ) {
         GLES30.glUseProgram(programId)
         GLES30.glUniformMatrix4fv(uVP, 1, false, vp, 0)
@@ -649,9 +785,12 @@ class PbrProgram {
         GLES30.glUniform3f(uSunColor, sunR, sunG, sunB)
         GLES30.glUniform3f(uSkyColor, skyR, skyG, skyB)
         GLES30.glUniform3f(uGroundColor, gndR, gndG, gndB)
+        GLES30.glUniform3f(uHorizonColor, horizonR, horizonG, horizonB)
         GLES30.glUniform3f(uFogColor, fogR, fogG, fogB)
         GLES30.glUniform1f(uFogDensity, fogDensity)
         GLES30.glUniform1i(uShadowsEnabled, if (shadowsEnabled) 1 else 0)
+        GLES30.glUniform1f(uShadowTexelSize, 1f / shadowMapSize.coerceAtLeast(256))
+        GLES30.glUniform1i(uQualityTier, qualityTier.coerceIn(0, 3))
         GLES30.glUniform1f(uTime, timeSec)
         GLES30.glUniform3f(uMuzzlePos, muzzleX, muzzleY, muzzleZ)
         GLES30.glUniform3f(uMuzzleColor, muzzleR, muzzleG, muzzleB)

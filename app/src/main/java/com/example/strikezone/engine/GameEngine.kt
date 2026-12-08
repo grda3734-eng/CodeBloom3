@@ -660,7 +660,11 @@ object GameEngine {
                 tmpRight.set(cos(yaw), 0f, -sin(yaw))
                 slideDir.set(0f, 0f, 0f).addScaled(tmpForward, f).addScaled(tmpRight, r)
                 if (slideDir.lengthSq() < 0.01f) slideDir.copyFrom(tmpForward) else slideDir.normalize()
-                sound.playSlide()
+                val wetLevel = currentMap?.getWaterLevelAt(playerPos.x, playerPos.y, playerPos.z) ?: 0
+                sound.playSlide(wetLevel)
+                if (wetLevel > 0) {
+                    vfx.spawnWaterRipple(playerPos.x, playerPos.y, playerPos.z, countDroplets = if (wetLevel >= 2) 10 else 4, strength = 1.15f)
+                }
                 return
             }
             isCrouching = !isCrouching
@@ -1158,7 +1162,12 @@ object GameEngine {
             if (!wasGrounded && prevVelY < -3.0f) {
                 val impactSpeed = abs(prevVelY)
                 landingDip = -min(0.16f, impactSpeed * 0.016f)
-                sound.playLandImpact(impactSpeed)
+                val wetLevel = map.getWaterLevelAt(playerPos.x, playerPos.y, playerPos.z)
+                sound.playLandImpact(impactSpeed, wetLevel)
+                if (wetLevel > 0) {
+                    val str = (impactSpeed / 7f).coerceIn(0.8f, 1.55f)
+                    vfx.spawnWaterRipple(playerPos.x, playerPos.y, playerPos.z, countDroplets = if (wetLevel >= 2) 12 else 5, strength = str)
+                }
             }
         } else {
             isGrounded = false
@@ -1218,7 +1227,17 @@ object GameEngine {
             walkBobTime += dt * strideFreq
             val stepSin = sin(walkBobTime)
             if ((lastStepSin < 0f && stepSin >= 0f) || (lastStepSin > 0f && stepSin <= 0f)) {
-                sound.playFootstep(sprinting)
+                val wetLevel = map.getWaterLevelAt(playerPos.x, playerPos.y, playerPos.z)
+                sound.playFootstep(sprinting, wetLevel)
+                if (wetLevel >= 2) {
+                    vfx.spawnWaterRipple(
+                        playerPos.x, playerPos.y, playerPos.z,
+                        countDroplets = if (sprinting) 7 else 4,
+                        strength = if (sprinting) 1.05f else 0.72f
+                    )
+                } else if (wetLevel == 1 && sprinting) {
+                    vfx.spawnWaterRipple(playerPos.x, playerPos.y, playerPos.z, countDroplets = 2, strength = 0.55f)
+                }
             }
             lastStepSin = stepSin
         }
