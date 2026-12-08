@@ -70,6 +70,13 @@ internal fun buildKillhouseMap(): MapBuildResult {
     b.addJerseyBarrier(12.5f, 0f, 0f, 3.2f, 'z')
     b.addLightPole(-28f, 17f, -pi * 0.75f)
     b.addLightPole(28f, -17f, pi * 0.25f)
+    b.addLightPole(-17.5f, -24.4f, 0f)
+    b.addLightPole(17.5f, 24.4f, pi)
+    b.addLightPole(-34.4f, 0f, pi * 0.5f)
+    b.addLightPole(34.4f, 0f, -pi * 0.5f)
+
+    // Tactical attack chopper parked on a painted LZ helipad in the open north training yard
+    b.addAttackChopper(8.8f, -20.2f, rotY = -1.28f, scale = 0.68f, collide = true, helipad = true)
 
     b.addDetailedBarrel(-13.5f, 0f, -4.5f, MatTag.BARREL_HAZARD)
     b.addDetailedBarrel(-14.2f, 0f, -3.5f, MatTag.BARREL_RED)
@@ -77,6 +84,15 @@ internal fun buildKillhouseMap(): MapBuildResult {
     b.addDetailedBarrel(14.2f, 0f, 3.5f, MatTag.BARREL_RED)
     b.addDetailedCrate(-16.5f, 0f, -16.8f, 1.25f, 1.15f, 1.25f)
     b.addDetailedCrate(16.5f, 0f, 16.8f, 1.25f, 1.15f, 1.25f)
+
+    // Stacked training yard wooden pallets near forklift, walls, crates, and watchtowers
+    b.addWoodPalletStack(24.2f, 0f, -3.2f, count = 3, rotY = -0.24f)
+    b.addWoodPalletStack(-19.2f, 0f, 6.2f, count = 2, rotY = 0.14f)
+    b.addWoodPalletStack(19.2f, 0f, -6.2f, count = 2, rotY = -0.14f)
+    b.addWoodPalletStack(-18.4f, 0f, -16.8f, count = 2, rotY = 0.20f)
+    b.addWoodPalletStack(18.4f, 0f, 16.8f, count = 2, rotY = -0.20f)
+    b.addWoodPalletStack(-24.0f, 0f, -13.0f, count = 2, rotY = 0.32f)
+    b.addWoodPalletStack(24.0f, 0f, 13.0f, count = 2, rotY = -0.32f)
 
     return MapBuildResult(
         mapId = MapId.KILLHOUSE,

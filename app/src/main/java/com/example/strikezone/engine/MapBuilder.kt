@@ -432,14 +432,54 @@ class MapStructureBuilder {
         }
     }
 
-    fun addLightPole(x: Float, z: Float, rotY: Float = 0f) {
-        addCylinder(0.11f, 5.2f, x, 2.6f, z, MatTag.STEEL)
-        addCylinder(0.22f, 0.32f, x, 0.16f, z, MatTag.CONCRETE_WALL)
-        val armDx = sin(rotY) * 0.85f
-        val armDz = cos(rotY) * 0.85f
-        addRotatedBox(0.12f, 0.12f, 1.6f, x + armDx * 0.7f, 5.15f, z + armDz * 0.7f, MatTag.STEEL, 0f, rotY, 0f)
-        addRotatedBox(0.46f, 0.12f, 0.64f, x + armDx * 1.45f, 5.05f, z + armDz * 1.45f, MatTag.HEADLIGHT, 0f, rotY, 0f)
-        colliders.add(ColliderBox(x - 0.2f, x + 0.2f, 0f, 5.2f, z - 0.2f, z + 0.2f))
+    fun addLightPole(x: Float, z: Float, rotY: Float = 0f, scale: Float = 1f) {
+        props.add(
+            MapPropSpec(
+                kind = MapPropKind.STREET_LAMP,
+                x = x,
+                y = 0f,
+                z = z,
+                rotY = rotY,
+                scaleX = scale,
+                scaleY = scale,
+                scaleZ = scale
+            )
+        )
+        val r = 0.20f * scale
+        colliders.add(ColliderBox(x - r, x + r, 0f, 5.8f * scale, z - r, z + r))
+    }
+
+    fun addWoodPalletStack(
+        x: Float,
+        y: Float,
+        z: Float,
+        count: Int = 1,
+        rotY: Float = 0f,
+        scale: Float = 1f,
+        collide: Boolean = true
+    ) {
+        val palletH = 0.169f * scale
+        val layers = count.coerceIn(1, 6)
+        for (i in 0 until layers) {
+            // Subtle organic yaw offset per stacked pallet so stacks feel hand-placed
+            val jitter = if (i == 0) 0f else ((i % 2) * 2 - 1) * 0.055f * (1f + (i / 2) * 0.25f)
+            props.add(
+                MapPropSpec(
+                    kind = MapPropKind.WOOD_PALLET,
+                    x = x,
+                    y = y + i * palletH,
+                    z = z,
+                    rotY = rotY + jitter,
+                    scaleX = scale,
+                    scaleY = scale,
+                    scaleZ = scale
+                )
+            )
+        }
+        if (collide) {
+            val half = 0.65f * scale
+            addVehicleLocalCollider(x, z, rotY, 0f, 0f, half, half, y, y + layers * palletH)
+        }
     }
 
     fun addAcUnit(cx: Float, yBottom: Float, cz: Float, rotY: Float = 0f) {
@@ -523,6 +563,52 @@ class MapStructureBuilder {
         )
         addVehicleLocalCollider(x, z, rotY, 0f, 0f, 0.98f, 2.19f, 0f, 0.86f)
         addVehicleLocalCollider(x, z, rotY, 0f, -0.14f, 0.84f, 1.08f, 0.86f, 1.38f)
+    }
+
+    fun addAttackChopper(
+        x: Float,
+        z: Float,
+        rotY: Float,
+        y: Float = 0f,
+        scale: Float = 0.72f,
+        collide: Boolean = true,
+        helipad: Boolean = true
+    ) {
+        if (helipad) {
+            val padSize = 8.4f * scale
+            val padY = y + 0.02f
+            addRotatedBox(padSize, 0.04f, padSize, x, padY, z, MatTag.CONCRETE_WALL, 0f, rotY, 0f)
+            // High-visibility gold border bars and "H" marking flush on the landing pad
+            val edge = padSize * 0.45f
+            val thick = 0.22f * scale
+            emitVehicleBox(x, z, rotY, 0f, padY + 0.025f, edge, padSize * 0.92f, 0.02f, thick, MatTag.STRIPE_GOLD)
+            emitVehicleBox(x, z, rotY, 0f, padY + 0.025f, -edge, padSize * 0.92f, 0.02f, thick, MatTag.STRIPE_GOLD)
+            emitVehicleBox(x, z, rotY, edge, padY + 0.025f, 0f, thick, 0.02f, padSize * 0.92f, MatTag.STRIPE_GOLD)
+            emitVehicleBox(x, z, rotY, -edge, padY + 0.025f, 0f, thick, 0.02f, padSize * 0.92f, MatTag.STRIPE_GOLD)
+            val hSpan = 1.15f * scale
+            emitVehicleBox(x, z, rotY, -hSpan, padY + 0.025f, 0f, thick * 1.4f, 0.02f, 3.0f * scale, MatTag.STRIPE_GOLD)
+            emitVehicleBox(x, z, rotY, hSpan, padY + 0.025f, 0f, thick * 1.4f, 0.02f, 3.0f * scale, MatTag.STRIPE_GOLD)
+            emitVehicleBox(x, z, rotY, 0f, padY + 0.025f, 0f, hSpan * 2.0f, 0.02f, thick * 1.4f, MatTag.STRIPE_GOLD)
+        }
+        val baseY = if (helipad) y + 0.04f else y
+        props.add(
+            MapPropSpec(
+                kind = MapPropKind.ATTACK_CHOPPER,
+                x = x,
+                y = baseY,
+                z = z,
+                rotY = rotY,
+                scaleX = scale,
+                scaleY = scale,
+                scaleZ = scale
+            )
+        )
+        if (collide) {
+            // Tight fuselage + stub missile wing colliders (rotor blades remain non-solid overhead)
+            addVehicleLocalCollider(x, z, rotY, 0f, 0.95f * scale, 1.02f * scale, 2.65f * scale, baseY, baseY + 2.35f * scale)
+            addVehicleLocalCollider(x, z, rotY, 0f, 0.45f * scale, 1.62f * scale, 0.90f * scale, baseY + 0.55f * scale, baseY + 1.55f * scale)
+            addVehicleLocalCollider(x, z, rotY, 0f, -3.10f * scale, 0.42f * scale, 2.25f * scale, baseY + 0.95f * scale, baseY + 2.05f * scale)
+        }
     }
 
     fun addCargoContainer(

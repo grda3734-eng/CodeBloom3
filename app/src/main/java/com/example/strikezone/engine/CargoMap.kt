@@ -21,6 +21,8 @@ internal fun buildCargoMap(): MapBuildResult {
     b.addBox(1.5f, 16f, 1.5f, 18f, 0f, -28.5f, MatTag.CONTAINER_YELLOW, false)
     b.addBox(42f, 1.8f, 2.2f, 0f, 15.2f, -28.5f, MatTag.CONTAINER_YELLOW, false)
     b.addBox(4.2f, 2.4f, 3.4f, 4f, 12.8f, -28.5f, MatTag.GLASS_DARK, false)
+    // Attack chopper staged on the open cargo ship helipad overlooking the harbor
+    b.addAttackChopper(-0.5f, -36.5f, rotY = 0.52f, y = 5.4f, scale = 0.88f, collide = false, helipad = true)
 
     b.createPerimeterWalls(wb, 6.2f, MatTag.STEEL)
 
@@ -96,11 +98,24 @@ internal fun buildCargoMap(): MapBuildResult {
     b.addMilitaryTruck(28f, -20f, 1.57f, MatTag.STEEL)
     b.addLightPole(-22f, 20f, pi)
     b.addLightPole(22f, -20f, 0f)
+    b.addLightPole(-10f, -24.6f, 0f)
+    b.addLightPole(10f, 24.6f, pi)
+    b.addLightPole(-38.2f, -15f, pi * 0.5f)
+    b.addLightPole(38.2f, 15f, -pi * 0.5f)
     b.addJerseyBarrier(-7f, 0f, 19f, 3.2f, 'x')
     b.addJerseyBarrier(7f, 0f, -19f, 3.2f, 'x')
 
     b.addDetailedCrate(-12f, 0f, 16f, 1.4f, 1.35f, 1.4f)
     b.addDetailedCrate(12f, 0f, -16f, 1.4f, 1.35f, 1.4f)
+    // Industrial wood pallet stacks next to forklifts, containers, and warehouses
+    b.addWoodPalletStack(-13.8f, 0f, -7.4f, count = 2, rotY = 0.35f)
+    b.addWoodPalletStack(13.8f, 0f, 7.4f, count = 2, rotY = -0.35f)
+    b.addWoodPalletStack(-21.2f, 0f, 14.8f, count = 3, rotY = 0.08f)
+    b.addWoodPalletStack(21.2f, 0f, -14.8f, count = 3, rotY = -0.08f)
+    b.addWoodPalletStack(-10.1f, 0f, 16.1f, count = 2, rotY = 0.18f)
+    b.addWoodPalletStack(10.1f, 0f, -16.1f, count = 2, rotY = -0.18f)
+    b.addWoodPalletStack(-28.4f, 0f, -12.3f, count = 1, rotY = 0.05f)
+    b.addWoodPalletStack(28.4f, 0f, 12.3f, count = 1, rotY = -0.05f)
     b.addDetailedBarrel(-5.5f, 0f, -7.2f, MatTag.BARREL_RED)
     b.addDetailedBarrel(-6.4f, 0f, -6.4f, MatTag.BARREL_HAZARD)
     b.addDetailedBarrel(5.5f, 0f, 7.2f, MatTag.BARREL_BLUE)

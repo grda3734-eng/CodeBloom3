@@ -99,6 +99,36 @@ internal class MapPropStore {
             preRotYDeg = 0f,
             useNodeHierarchy = true,
             maxTexDim = 512
+        ),
+        listOf(MapPropKind.STREET_LAMP) to GlbNormalizeSpec(
+            assetName = "prop_street_lamp.glb",
+            scale = 0.42f,
+            pivotX = -1.417f,
+            pivotY = -7.6725f,
+            pivotZ = 0.478f,
+            preRotYDeg = -90f,
+            useNodeHierarchy = true,
+            maxTexDim = 512
+        ),
+        listOf(MapPropKind.WOOD_PALLET) to GlbNormalizeSpec(
+            assetName = "prop_wood_pallet.glb",
+            scale = 1.0f,
+            pivotX = 0.6505f,
+            pivotY = -0.169f,
+            pivotZ = 0.652f,
+            preRotYDeg = 0f,
+            useNodeHierarchy = true,
+            maxTexDim = 512
+        ),
+        listOf(MapPropKind.ATTACK_CHOPPER) to GlbNormalizeSpec(
+            assetName = "prop_attack_chopper.glb",
+            scale = 0.78f,
+            pivotX = 5.40f,
+            pivotY = -1.82f,
+            pivotZ = 2.20f,
+            preRotYDeg = 90f,
+            useNodeHierarchy = true,
+            maxTexDim = 512
         )
     )
 

@@ -36,6 +36,11 @@ internal fun buildNuketownMap(): MapBuildResult {
 
     b.addLightPole(-15.5f, -14.5f, pi * 0.5f)
     b.addLightPole(15.5f, 14.5f, -pi * 0.5f)
+    b.addLightPole(-15.5f, 14.5f, pi * 0.5f)
+    b.addLightPole(15.5f, -14.5f, -pi * 0.5f)
+
+    // Tactical extraction attack chopper landed on the open south street pad
+    b.addAttackChopper(0.5f, 18.2f, rotY = 1.48f, scale = 0.72f, collide = true, helipad = true)
 
     fun buildEnterableHouse(isBlue: Boolean) {
         val sign = if (isBlue) -1f else 1f
@@ -179,6 +184,14 @@ internal fun buildNuketownMap(): MapBuildResult {
     b.addBox(0.28f, 1.75f, 11f, 33.2f, 0f, -14.5f, MatTag.WOOD)
     b.addBox(0.28f, 1.75f, 11f, 33.2f, 0f, 14.5f, MatTag.WOOD)
 
+    // Stacked supply wood pallets near house side crates and backyard fences
+    b.addWoodPalletStack(-11.5f, 0f, -7.4f, count = 2, rotY = 0.12f)
+    b.addWoodPalletStack(11.5f, 0f, 7.4f, count = 2, rotY = -0.14f)
+    b.addWoodPalletStack(-30.8f, 0f, -6.8f, count = 3, rotY = 0.25f)
+    b.addWoodPalletStack(30.8f, 0f, 6.8f, count = 3, rotY = -0.22f)
+    b.addWoodPalletStack(-14.2f, 0f, 9.2f, count = 1, rotY = 0.42f)
+    b.addWoodPalletStack(14.2f, 0f, -9.2f, count = 1, rotY = -0.38f)
+
     return MapBuildResult(
         mapId = MapId.NUKETOWN,
         boxes = b.boxes,
@@ -193,7 +206,7 @@ internal fun buildNuketownMap(): MapBuildResult {
             Vec3(-34f, 0f, 16f),
             Vec3(34f, 0f, -16f),
             Vec3(0f, 0f, -20f),
-            Vec3(0f, 0f, 20f)
+            Vec3(-10.5f, 0f, 20.5f)
         ),
         waypoints = listOf(
             Vec3(0f, 0f, -13f),

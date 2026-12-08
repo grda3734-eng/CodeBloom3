@@ -2,12 +2,14 @@ package com.example.strikezone.engine
 
 import com.example.strikezone.model.MapId
 import com.example.strikezone.model.WorldBounds
+import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
 
 internal fun buildBazaarMap(): MapBuildResult {
     val b = MapStructureBuilder()
     val wb = WorldBounds(minX = -38f, maxX = 38f, minZ = -26f, maxZ = 26f)
+    val pi = PI.toFloat()
 
     b.addBox(114f, 0.1f, 84f, 0f, -0.1f, 0f, MatTag.STONE_PAVING, false)
     b.createPerimeterWalls(wb, 6.4f, MatTag.SANDSTONE)
@@ -98,6 +100,23 @@ internal fun buildBazaarMap(): MapBuildResult {
     b.addDetailedBarrel(12.2f, 0f, 1.6f, MatTag.BARREL_RED, woodBarrel = true)
     b.addDetailedCrate(-2.5f, 0f, -7.2f, 1.5f, 1.2f, 1.5f)
     b.addDetailedCrate(2.5f, 0f, 7.2f, 1.5f, 1.2f, 1.5f)
+
+    // Desert-tan attack chopper staged in the open north-west courtyard outpost
+    b.addAttackChopper(-24.2f, -15.2f, rotY = 0.62f, scale = 0.68f, collide = true, helipad = true)
+
+    // Market courtyard street lamps
+    b.addLightPole(-10.5f, -9.8f, 0f)
+    b.addLightPole(10.5f, 9.8f, pi)
+    b.addLightPole(-10.5f, 9.8f, pi)
+    b.addLightPole(10.5f, -9.8f, 0f)
+
+    // Supply wood pallets beside stalls and alley shops
+    b.addWoodPalletStack(-9.4f, 0f, -4.5f, count = 2, rotY = 0.16f)
+    b.addWoodPalletStack(9.4f, 0f, 4.5f, count = 2, rotY = -0.16f)
+    b.addWoodPalletStack(-20.0f, 0f, -4.2f, count = 2, rotY = 0.28f)
+    b.addWoodPalletStack(20.0f, 0f, 4.2f, count = 2, rotY = -0.28f)
+    b.addWoodPalletStack(-2.5f, 0f, -9.1f, count = 1, rotY = 0.08f)
+    b.addWoodPalletStack(2.5f, 0f, 9.1f, count = 1, rotY = -0.08f)
 
     return MapBuildResult(
         mapId = MapId.BAZAAR,
