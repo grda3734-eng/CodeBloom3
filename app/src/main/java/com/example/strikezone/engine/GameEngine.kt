@@ -1709,7 +1709,7 @@ object GameEngine {
 
         if (!cfg.isSniperScope || adsBlend < 0.78f) {
             Math3D.rotateYXZ(0f, 0f, -1f, cameraPitch, cameraYaw, cameraRoll, tmpForward)
-            vfx.spawnMuzzleFlash(tmpMuzzlePos, tmpForward, isMythic)
+            vfx.spawnMuzzleFlash(tmpMuzzlePos, tmpForward, isMythic, activeWeapon)
             muzzleLightPos.copyFrom(tmpMuzzlePos)
             muzzleLightIntensity = 1.0f
             muzzleLightMythic = isMythic
@@ -1726,7 +1726,7 @@ object GameEngine {
         tmpEjectPos.z += cameraPos.z
         Math3D.rotateYXZ(1f, 0f, 0f, cameraPitch, cameraYaw, cameraRoll, tmpRight)
         Math3D.rotateYXZ(0f, 1f, 0f, cameraPitch, cameraYaw, cameraRoll, tmpUp)
-        vfx.spawnShellCasing(tmpEjectPos, tmpRight, tmpUp)
+        vfx.spawnShellCasing(tmpEjectPos, tmpRight, tmpUp, activeWeapon)
 
         val spread = if (effectiveAds) cfg.adsSpread else cfg.hipSpread
         val pellets = cfg.pellets
@@ -1758,8 +1758,8 @@ object GameEngine {
 
             val tracerStyle = if (isMythic) TracerStyle.MYTHIC else TracerStyle.PLAYER
             if (botHit != null) {
-                vfx.spawnTracer(tmpMuzzlePos, botHit.point, tracerStyle)
-                vfx.spawnImpact(botHit.point, botHit.normal, true, isMythic)
+                vfx.spawnTracer(tmpMuzzlePos, botHit.point, tracerStyle, activeWeapon)
+                vfx.spawnImpact(botHit.point, botHit.normal, true, isMythic, activeWeapon, botHit.isHeadshot)
                 val dmg = (cfg.damage * (if (botHit.isHeadshot) cfg.headshotMultiplier else 1f)).roundToInt().toFloat()
                 val prev = botDmgTotals[botHit.bot]
                 if (prev == null) {
@@ -1774,15 +1774,15 @@ object GameEngine {
                     cameraPos.y + tmpRayDir.y * mapDist,
                     cameraPos.z + tmpRayDir.z * mapDist
                 )
-                vfx.spawnTracer(tmpMuzzlePos, hitPt, tracerStyle)
-                vfx.spawnImpact(hitPt, tmpMapNormal, false, isMythic)
+                vfx.spawnTracer(tmpMuzzlePos, hitPt, tracerStyle, activeWeapon)
+                vfx.spawnImpact(hitPt, tmpMapNormal, false, isMythic, activeWeapon)
             } else {
                 val farEnd = Vec3(
                     cameraPos.x + tmpRayDir.x * 60f,
                     cameraPos.y + tmpRayDir.y * 60f,
                     cameraPos.z + tmpRayDir.z * 60f
                 )
-                vfx.spawnTracer(tmpMuzzlePos, farEnd, tracerStyle)
+                vfx.spawnTracer(tmpMuzzlePos, farEnd, tracerStyle, activeWeapon)
             }
         }
 

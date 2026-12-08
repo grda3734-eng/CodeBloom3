@@ -668,47 +668,286 @@ internal object TextureGeneratorsGear {
         return bmp
     }
 
-    fun starburstFlash(mythic: Boolean): Bitmap {
-        val w = 128; val h = 128
+    fun starburstFlash(mythic: Boolean): Bitmap =
+        muzzleFlashVariant(if (mythic) 3 else 0)
+
+    /**
+     * Generates distinct photographic 256x256 muzzle flash textures:
+     * 0 = Tactical 4/5-prong flash hider (MK18/M4A1, MP5, P90)
+     * 1 = Heavy rifle/compensator blast with side gas jets (AK47, AKS, DEAGLE)
+     * 2 = Wide turbulent multi-tongue fireball (SHOTGUN, AWP)
+     * 3 = Crystalline arcane plasma flare (AK47_MYTHIC)
+     */
+    fun muzzleFlashVariant(variant: Int): Bitmap {
+        val w = 256; val h = 256
+        val cx = 128f; val cy = 128f
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val inner = if (mythic) Color.argb(255, 224, 248, 255) else Color.argb(255, 255, 248, 208)
-        val mid = if (mythic) Color.argb(210, 148, 72, 255) else Color.argb(210, 255, 166, 48)
-        val outer = Color.argb(0, 0, 0, 0)
-        p.shader = RadialGradient(64f, 64f, 60f, intArrayOf(inner, mid, outer), floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
-        c.drawCircle(64f, 64f, 60f, p)
+        val rng = java.util.Random(7103L + variant * 977L)
+
+        // Outer soft radial glow
+        val (coreCol, midCol, edgeCol) = when (variant) {
+            3 -> Triple(Color.argb(255, 232, 252, 255), Color.argb(195, 118, 86, 255), Color.argb(0, 62, 18, 160))
+            2 -> Triple(Color.argb(255, 255, 252, 232), Color.argb(225, 255, 142, 32), Color.argb(0, 190, 42, 0))
+            1 -> Triple(Color.argb(255, 255, 250, 224), Color.argb(215, 255, 152, 38), Color.argb(0, 200, 56, 8))
+            else -> Triple(Color.argb(255, 255, 252, 236), Color.argb(190, 255, 196, 98), Color.argb(0, 220, 110, 24))
+        }
+        p.shader = RadialGradient(cx, cy, 112f, intArrayOf(coreCol, midCol, edgeCol), floatArrayOf(0f, 0.28f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, 112f, p)
         p.shader = null
-        p.color = inner
-        for (i in 0 until 6) {
-            val a = i * (PI / 3.0).toFloat()
-            val path = Path()
-            path.moveTo(64f + cos(a) * 58f, 64f + sin(a) * 58f)
-            path.lineTo(64f + cos(a + 0.16f) * 16f, 64f + sin(a + 0.16f) * 16f)
-            path.lineTo(64f, 64f)
-            path.lineTo(64f + cos(a - 0.16f) * 16f, 64f + sin(a - 0.16f) * 16f)
-            path.close()
+
+        fun drawFlamePetal(angle: Float, length: Float, halfWidth: Float, baseAlpha: Int, r: Int, g: Int, b: Int) {
+            val tipX = cx + cos(angle) * length
+            val tipY = cy + sin(angle) * length
+            val perpX = -sin(angle)
+            val perpY = cos(angle)
+            val midDist = length * 0.34f
+            val path = Path().apply {
+                moveTo(cx + perpX * (halfWidth * 0.42f), cy + perpY * (halfWidth * 0.42f))
+                quadTo(
+                    cx + cos(angle) * midDist + perpX * halfWidth,
+                    cy + sin(angle) * midDist + perpY * halfWidth,
+                    tipX, tipY
+                )
+                quadTo(
+                    cx + cos(angle) * midDist - perpX * halfWidth,
+                    cy + sin(angle) * midDist - perpY * halfWidth,
+                    cx - perpX * (halfWidth * 0.42f), cy - perpY * (halfWidth * 0.42f)
+                )
+                close()
+            }
+            p.shader = LinearGradient(
+                cx, cy, tipX, tipY,
+                intArrayOf(Color.argb(baseAlpha, 255, 255, 248), Color.argb((baseAlpha * 0.78f).toInt(), r, g, b), Color.argb(0, r, g, b)),
+                floatArrayOf(0f, 0.45f, 1f),
+                Shader.TileMode.CLAMP
+            )
             c.drawPath(path, p)
+            p.shader = null
+        }
+
+        when (variant) {
+            0 -> {
+                // Crisp 4-prong tactical flash hider + subtle secondary needles
+                for (i in 0 until 4) {
+                    val a = i * (PI.toFloat() * 0.5f) + 0.38f + (rng.nextFloat() - 0.5f) * 0.12f
+                    val len = 96f + rng.nextFloat() * 24f
+                    drawFlamePetal(a, len, 13f + rng.nextFloat() * 5f, 245, 255, 198, 92)
+                    drawFlamePetal(a, len * 0.65f, 6.5f, 255, 255, 248, 226)
+                }
+                for (i in 0 until 5) {
+                    val a = i * (PI.toFloat() * 2f / 5f) + rng.nextFloat() * 0.25f
+                    drawFlamePetal(a, 54f + rng.nextFloat() * 22f, 5f, 175, 255, 178, 72)
+                }
+            }
+            1 -> {
+                // Strong horizontal compensator baffle jets + jagged fiery crown
+                drawFlamePetal(0f, 122f, 22f, 245, 255, 138, 28)
+                drawFlamePetal(PI.toFloat(), 122f, 22f, 245, 255, 138, 28)
+                drawFlamePetal(0f, 86f, 10f, 255, 255, 244, 210)
+                drawFlamePetal(PI.toFloat(), 86f, 10f, 255, 255, 244, 210)
+                for (i in 0 until 8) {
+                    val a = i * (PI.toFloat() / 4f) + (rng.nextFloat() - 0.5f) * 0.22f
+                    val len = 62f + rng.nextFloat() * 44f
+                    drawFlamePetal(a, len, 11f + rng.nextFloat() * 7f, 215, 255, 148, 36)
+                }
+            }
+            2 -> {
+                // Wide turbulent shotgun / sniper cannon fireball
+                for (i in 0 until 13) {
+                    val a = i * (PI.toFloat() * 2f / 13f) + (rng.nextFloat() - 0.5f) * 0.26f
+                    val len = 76f + rng.nextFloat() * 48f
+                    drawFlamePetal(a, len, 15f + rng.nextFloat() * 11f, 225, 255, 126, 22)
+                }
+                for (i in 0 until 7) {
+                    val a = i * (PI.toFloat() * 2f / 7f) + rng.nextFloat() * 0.2f
+                    drawFlamePetal(a, 62f + rng.nextFloat() * 26f, 9f, 255, 255, 246, 205)
+                }
+            }
+            else -> {
+                // Crystalline mythic arcane plasma burst
+                for (i in 0 until 6) {
+                    val a = i * (PI.toFloat() / 3f) + 0.14f
+                    val len = 104f + (if (i % 2 == 0) 18f else 0f)
+                    drawFlamePetal(a, len, 12f, 245, 132, 86, 255)
+                    drawFlamePetal(a, len * 0.78f, 5.5f, 255, 108, 240, 255)
+                }
+                for (i in 0 until 6) {
+                    val a = i * (PI.toFloat() / 3f) + PI.toFloat() / 6f
+                    drawFlamePetal(a, 68f, 6f, 210, 82, 232, 255)
+                }
+            }
+        }
+
+        // Micro hot powder embers around the flash
+        for (i in 0 until 26) {
+            val a = rng.nextFloat() * PI.toFloat() * 2f
+            val d = 26f + rng.nextFloat() * 88f
+            val r = 1.2f + rng.nextFloat() * 2.4f
+            p.color = if (variant == 3) {
+                Color.argb(170 + rng.nextInt(80), 150, 242, 255)
+            } else {
+                Color.argb(165 + rng.nextInt(85), 255, 212 + rng.nextInt(40), 110)
+            }
+            c.drawCircle(cx + cos(a) * d, cy + sin(a) * d, r, p)
+        }
+
+        // Blistering white-hot inner core
+        p.shader = RadialGradient(cx, cy, 42f, intArrayOf(Color.argb(255, 255, 255, 255), Color.argb(180, 255, 250, 224), Color.argb(0, 255, 220, 140)), floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, 42f, p)
+        return bmp
+    }
+
+    /**
+     * Tapered 3D axial muzzle flame jet (base at X=0 -> supersonic spear tip at X=width).
+     * Rendered on two orthogonal crossed quads aligned along the weapon barrel axis.
+     */
+    fun muzzleFlamePlume(): Bitmap {
+        val w = 256; val h = 128
+        val cy = h * 0.5f
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rng = java.util.Random(4421L)
+
+        // Outer tapered flame envelope
+        val outer = Path().apply {
+            moveTo(2f, cy - 10f)
+            cubicTo(62f, cy - 52f, 152f, cy - 26f, 250f, cy)
+            cubicTo(152f, cy + 26f, 62f, cy + 52f, 2f, cy + 10f)
+            close()
+        }
+        p.shader = LinearGradient(
+            0f, cy, w.toFloat(), cy,
+            intArrayOf(
+                Color.argb(255, 255, 255, 255),
+                Color.argb(235, 255, 226, 155),
+                Color.argb(150, 255, 160, 72),
+                Color.argb(0, 255, 96, 20)
+            ),
+            floatArrayOf(0f, 0.24f, 0.62f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawPath(outer, p)
+
+        // Secondary flickering flame streaks along barrel axis
+        for (i in 0 until 7) {
+            val yOff = (rng.nextFloat() - 0.5f) * 34f
+            val len = 120f + rng.nextFloat() * 124f
+            val halfH = 4f + rng.nextFloat() * 8f
+            val streak = Path().apply {
+                moveTo(8f, cy + yOff * 0.2f)
+                quadTo(len * 0.45f, cy + yOff - halfH, len, cy + yOff * 0.5f)
+                quadTo(len * 0.45f, cy + yOff + halfH, 8f, cy + yOff * 0.2f)
+                close()
+            }
+            p.shader = LinearGradient(
+                8f, cy, len, cy,
+                intArrayOf(Color.argb(220, 255, 255, 255), Color.argb(0, 255, 190, 110)),
+                null,
+                Shader.TileMode.CLAMP
+            )
+            c.drawPath(streak, p)
+        }
+
+        // Mach shock diamond inner core
+        val inner = Path().apply {
+            moveTo(2f, cy - 4f)
+            quadTo(58f, cy - 18f, 148f, cy)
+            quadTo(58f, cy + 18f, 2f, cy + 4f)
+            close()
+        }
+        p.shader = LinearGradient(
+            0f, cy, 148f, cy,
+            intArrayOf(Color.argb(255, 255, 255, 255), Color.argb(220, 255, 252, 240), Color.argb(0, 255, 240, 200)),
+            floatArrayOf(0f, 0.48f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawPath(inner, p)
+        return bmp
+    }
+
+    /** Multi-lobe billowing wispy gunsmoke & dust cloud texture (not a plain single circle). */
+    fun smokePuff(): Bitmap {
+        val w = 256; val h = 256
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rng = java.util.Random(9012L)
+
+        // Compose 16 overlapping soft irregular lobes for realistic curling gunpowder smoke
+        for (i in 0 until 16) {
+            val a = rng.nextFloat() * PI.toFloat() * 2f
+            val dist = if (i < 4) rng.nextFloat() * 20f else 18f + rng.nextFloat() * 44f
+            val px = 128f + cos(a) * dist
+            val py = 128f + sin(a) * dist
+            val rad = 34f + rng.nextFloat() * 44f
+            val shade = 200 + rng.nextInt(45)
+            val alpha = 42 + rng.nextInt(34)
+            p.shader = RadialGradient(
+                px, py, rad,
+                intArrayOf(
+                    Color.argb(alpha, shade, shade, (shade + 4).coerceAtMost(255)),
+                    Color.argb((alpha * 0.45f).toInt(), shade - 18, shade - 16, shade - 10),
+                    Color.argb(0, shade - 30, shade - 28, shade - 24)
+                ),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            c.drawCircle(px, py, rad, p)
         }
         return bmp
     }
 
-    fun smokePuff(): Bitmap {
+    /** Crisp charred bullet-hole crater decal with fine radial stress cracks. */
+    fun bulletHoleDecal(): Bitmap {
         val w = 128; val h = 128
+        val cx = 64f; val cy = 64f
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val p = Paint()
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rng = java.util.Random(5188L)
+
+        // Outer soot ring
         p.shader = RadialGradient(
-            64f, 64f, 60f,
+            cx, cy, 52f,
             intArrayOf(
-                Color.argb(200, 220, 224, 228),
-                Color.argb(110, 178, 184, 192),
-                Color.argb(0, 150, 156, 166)
+                Color.argb(220, 12, 12, 14),
+                Color.argb(145, 34, 32, 30),
+                Color.argb(55, 62, 58, 54),
+                Color.argb(0, 70, 68, 64)
             ),
-            floatArrayOf(0f, 0.52f, 1f),
+            floatArrayOf(0f, 0.28f, 0.58f, 1f),
             Shader.TileMode.CLAMP
         )
-        c.drawCircle(64f, 64f, 60f, p)
+        c.drawCircle(cx, cy, 52f, p)
+        p.shader = null
+
+        // Subtle radial fracture cracks
+        p.style = Paint.Style.STROKE
+        for (i in 0 until 9) {
+            val a = i * (PI.toFloat() * 2f / 9f) + (rng.nextFloat() - 0.5f) * 0.35f
+            val r1 = 10f
+            val r2 = 24f + rng.nextFloat() * 28f
+            p.strokeWidth = 1.2f + rng.nextFloat() * 1.4f
+            p.color = Color.argb(140 + rng.nextInt(60), 18, 17, 16)
+            val mx = cx + cos(a + 0.08f) * ((r1 + r2) * 0.52f)
+            val my = cy + sin(a + 0.08f) * ((r1 + r2) * 0.52f)
+            val path = Path().apply {
+                moveTo(cx + cos(a) * r1, cy + sin(a) * r1)
+                lineTo(mx, my)
+                lineTo(cx + cos(a - 0.05f) * r2, cy + sin(a - 0.05f) * r2)
+            }
+            c.drawPath(path, p)
+        }
+
+        // Deep dark bullet crater center with faint light concrete rim chip
+        p.style = Paint.Style.FILL
+        p.color = Color.argb(165, 118, 114, 108)
+        c.drawCircle(cx, cy, 15f, p)
+        p.color = Color.argb(245, 8, 8, 10)
+        c.drawCircle(cx, cy, 11.5f, p)
         return bmp
     }
 

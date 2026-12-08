@@ -4,7 +4,9 @@ import android.opengl.GLES30
 import com.example.strikezone.engine.BotAgent
 import com.example.strikezone.engine.BotDeathStyle
 import com.example.strikezone.engine.BotManager
+import com.example.strikezone.engine.CasingKind
 import com.example.strikezone.engine.GameEngine
+import com.example.strikezone.engine.MuzzleBlastStyle
 import com.example.strikezone.engine.ParticleKind
 import com.example.strikezone.engine.SupplyDropManager
 import com.example.strikezone.engine.TracerStyle
@@ -492,47 +494,155 @@ internal object WorldEntitiesRenderer {
             }
         }
 
-        // Brass casings & solid non-additive particles
+        // Bullet hole impact decals (charred crater + fracture cracks oriented to surface normal)
+        GLES30.glDisable(GLES30.GL_CULL_FACE)
+        for (i in vfx.bulletDecals.indices) {
+            val d = vfx.bulletDecals[i]
+            if (!d.active) continue
+            val nx = d.normal.x
+            val ny = d.normal.y
+            val nz = d.normal.z
+            // Build tangent basis around surface normal
+            val refX = if (abs(ny) > 0.9f) 1f else 0f
+            val refY = if (abs(ny) > 0.9f) 0f else 1f
+            val refZ = 0f
+            var tx = refY * nz - refZ * ny
+            var ty = refZ * nx - refX * nz
+            var tz = refX * ny - refY * nx
+            val tLen = max(1e-4f, hypot(tx, hypot(ty, tz)))
+            tx /= tLen; ty /= tLen; tz /= tLen
+            val bx = ny * tz - nz * ty
+            val by = nz * tx - nx * tz
+            val bz = nx * ty - ny * tx
+
+            val cr = cos(d.roll)
+            val sr = sin(d.roll)
+            val rx = (tx * cr + bx * sr) * d.size
+            val ry = (ty * cr + by * sr) * d.size
+            val rz = (tz * cr + bz * sr) * d.size
+            val ux = (-tx * sr + bx * cr) * d.size
+            val uy = (-ty * sr + by * cr) * d.size
+            val uz = (-tz * sr + bz * cr) * d.size
+
+            setBasisMatrix(
+                dc.model,
+                rx, ry, rz,
+                ux, uy, uz,
+                nx, ny, nz,
+                d.pos.x + nx * 0.008f, d.pos.y + ny * 0.008f, d.pos.z + nz * 0.008f
+            )
+            unlit.setObject(dc.model, tex.bulletHoleTexId, 1f, 1f, 1f, d.alpha)
+            quad.draw()
+        }
+        GLES30.glEnable(GLES30.GL_CULL_FACE)
+
+        // Caliber-accurate shell casings, debris chips, blood streaks & wispy smoke/mist
         for (i in vfx.particles.indices) {
             val p = vfx.particles[i]
             if (!p.active) continue
-            if (p.kind == ParticleKind.CASING) {
-                Mat4.makeTranslation(dc.model, p.pos.x, p.pos.y, p.pos.z)
-                Mat4.applyEulerXYZ(dc.model, p.rot.x, p.rot.y, p.rot.z, dc.tmpMat, dc.scratch)
-                Mat4.scale(dc.model, 0.014f, 0.045f, 0.014f)
-                unlit.setObject(dc.model, tex.whiteTexId, 0.92f, 0.74f, 0.26f, 1f)
-                cyl.draw()
-            } else if (p.kind == ParticleKind.BLOOD) {
-                Mat4.makeTranslation(dc.model, p.pos.x, p.pos.y, p.pos.z)
-                Mat4.applyEulerXYZ(dc.model, p.rot.x, p.rot.y, p.rot.z, dc.tmpMat, dc.scratch)
-                Mat4.scale(dc.model, 0.045f * p.currentScale, 0.045f * p.currentScale, 0.045f * p.currentScale)
-                unlit.setObject(dc.model, tex.whiteTexId, 0.72f, 0.06f, 0.06f, p.alpha)
-                cube.draw()
-            } else if (p.kind == ParticleKind.SMOKE) {
-                RendererDrawHelpers.setBillboardMatrix(
-                    dc.model, p.pos.x, p.pos.y, p.pos.z,
-                    p.currentScale * 0.45f, p.currentScale * 0.45f,
-                    dc.camRight, dc.camUp, dc.camFwd, p.rot.z
-                )
-                unlit.setObject(dc.model, tex.smokeTexId, 0.82f, 0.85f, 0.9f, p.alpha)
-                quad.draw()
+            when (p.kind) {
+                ParticleKind.CASING -> {
+                    Mat4.makeTranslation(dc.model, p.pos.x, p.pos.y, p.pos.z)
+                    Mat4.applyEulerXYZ(dc.model, p.rot.x, p.rot.y, p.rot.z, dc.tmpMat, dc.scratch)
+                    when (p.casingKind) {
+                        CasingKind.SHOTGUN_RED -> {
+                            // Red plastic 12-gauge hull
+                            Mat4.scale(dc.model, 0.020f, 0.056f, 0.020f)
+                            unlit.setObject(dc.model, tex.whiteTexId, 0.78f, 0.14f, 0.12f, p.alpha)
+                            cyl.draw()
+                            // Brass base cap
+                            Mat4.makeTranslation(dc.model, p.pos.x, p.pos.y, p.pos.z)
+                            Mat4.applyEulerXYZ(dc.model, p.rot.x, p.rot.y, p.rot.z, dc.tmpMat, dc.scratch)
+                            Mat4.translate(dc.model, 0f, -0.021f, 0f)
+                            Mat4.scale(dc.model, 0.0215f, 0.017f, 0.0215f)
+                            unlit.setObject(dc.model, tex.whiteTexId, 0.94f, 0.78f, 0.30f, p.alpha)
+                            cyl.draw()
+                        }
+                        CasingKind.SNIPER_MAGNUM -> {
+                            Mat4.scale(dc.model, 0.016f, 0.068f, 0.016f)
+                            unlit.setObject(dc.model, tex.whiteTexId, 0.95f, 0.79f, 0.30f, p.alpha)
+                            cyl.draw()
+                        }
+                        CasingKind.STEEL_762 -> {
+                            Mat4.scale(dc.model, 0.014f, 0.048f, 0.014f)
+                            unlit.setObject(dc.model, tex.whiteTexId, 0.56f, 0.55f, 0.42f, p.alpha)
+                            cyl.draw()
+                        }
+                        CasingKind.SMG_9MM -> {
+                            Mat4.scale(dc.model, 0.011f, 0.027f, 0.011f)
+                            unlit.setObject(dc.model, tex.whiteTexId, 0.94f, 0.78f, 0.32f, p.alpha)
+                            cyl.draw()
+                        }
+                        CasingKind.HEAVY_50AE -> {
+                            Mat4.scale(dc.model, 0.017f, 0.039f, 0.017f)
+                            unlit.setObject(dc.model, tex.whiteTexId, 0.96f, 0.80f, 0.34f, p.alpha)
+                            cyl.draw()
+                        }
+                        CasingKind.RIFLE_BRASS -> {
+                            Mat4.scale(dc.model, 0.013f, 0.046f, 0.013f)
+                            unlit.setObject(dc.model, tex.whiteTexId, 0.93f, 0.76f, 0.28f, p.alpha)
+                            cyl.draw()
+                        }
+                    }
+                }
+                ParticleKind.DEBRIS -> {
+                    Mat4.makeTranslation(dc.model, p.pos.x, p.pos.y, p.pos.z)
+                    Mat4.applyEulerXYZ(dc.model, p.rot.x, p.rot.y, p.rot.z, dc.tmpMat, dc.scratch)
+                    val s = p.currentScale
+                    Mat4.scale(dc.model, 0.022f * s, 0.014f * s, 0.019f * s)
+                    unlit.setObject(dc.model, tex.whiteTexId, p.colorR, p.colorG, p.colorB, p.alpha)
+                    cube.draw()
+                }
+                ParticleKind.BLOOD -> {
+                    val vx = p.vel.x
+                    val vy = p.vel.y
+                    val vz = p.vel.z
+                    val horiz = hypot(vx, vz)
+                    val spd = hypot(horiz, vy)
+                    val yaw = atan2(vx, vz)
+                    val pitch = -atan2(vy, max(1e-4f, horiz))
+                    val streakLen = max(0.024f, min(0.115f, spd * 0.022f)) * p.currentScale
+                    val thick = 0.013f * p.currentScale
+                    Mat4.makeTranslation(dc.model, p.pos.x, p.pos.y, p.pos.z)
+                    Mat4.rotateY(dc.model, yaw, dc.tmpMat, dc.scratch)
+                    Mat4.rotateX(dc.model, pitch, dc.tmpMat, dc.scratch)
+                    Mat4.scale(dc.model, thick, thick, streakLen)
+                    unlit.setObject(dc.model, tex.whiteTexId, p.colorR, p.colorG, p.colorB, p.alpha)
+                    cube.draw()
+                }
+                ParticleKind.SMOKE, ParticleKind.BLOOD_MIST -> {
+                    RendererDrawHelpers.setBillboardMatrix(
+                        dc.model, p.pos.x, p.pos.y, p.pos.z,
+                        p.currentScale * 0.48f, p.currentScale * 0.48f,
+                        dc.camRight, dc.camUp, dc.camFwd, p.rot.z
+                    )
+                    unlit.setObject(dc.model, tex.smokeTexId, p.colorR, p.colorG, p.colorB, p.alpha)
+                    quad.draw()
+                }
+                ParticleKind.SPARK -> Unit
             }
         }
 
-        // Additive VFX: Tracers, Sparks, Muzzle Blasts, Diamond Shatter Shards
+        // Additive VFX: Velocity-Aligned Cooling Sparks, Dual-Core Traveling Tracers, 3D Multi-Layer Muzzle Blasts
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
 
         for (i in vfx.particles.indices) {
             val p = vfx.particles[i]
             if (!p.active || p.kind != ParticleKind.SPARK) continue
+            val vx = p.vel.x
+            val vy = p.vel.y
+            val vz = p.vel.z
+            val horiz = hypot(vx, vz)
+            val spd = hypot(horiz, vy)
+            val yaw = atan2(vx, vz)
+            val pitch = -atan2(vy, max(1e-4f, horiz))
+            val len = max(0.032f, min(0.24f, spd * 0.026f)) * p.currentScale
+            val thick = 0.0085f * p.currentScale
             Mat4.makeTranslation(dc.model, p.pos.x, p.pos.y, p.pos.z)
-            Mat4.applyEulerXYZ(dc.model, p.rot.x, p.rot.y, p.rot.z, dc.tmpMat, dc.scratch)
-            Mat4.scale(dc.model, 0.032f * p.currentScale, 0.032f * p.currentScale, 0.068f * p.currentScale)
-            if (p.isMythic) {
-                unlit.setObject(dc.model, tex.whiteTexId, 0.42f, 0.88f, 1.0f, p.alpha)
-            } else {
-                unlit.setObject(dc.model, tex.whiteTexId, 1.0f, 0.74f, 0.22f, p.alpha)
-            }
+            Mat4.rotateY(dc.model, yaw, dc.tmpMat, dc.scratch)
+            Mat4.rotateX(dc.model, pitch, dc.tmpMat, dc.scratch)
+            Mat4.scale(dc.model, thick, thick, len)
+            unlit.setObject(dc.model, tex.whiteTexId, p.colorR, p.colorG, p.colorB, min(1f, p.alpha * 1.15f))
             cube.draw()
         }
 
@@ -548,45 +658,190 @@ internal object WorldEntitiesRenderer {
             val yaw = atan2(dx, dz)
             val horiz = hypot(dx, dz)
             val pitch = -atan2(dy, max(1e-4f, horiz))
-            val mx = (t.start.x + t.end.x) * 0.5f
-            val my = (t.start.y + t.end.y) * 0.5f
-            val mz = (t.start.z + t.end.z) * 0.5f
+            val lifeFrac = max(0f, min(1f, t.age / max(1e-4f, t.maxAge)))
 
-            Mat4.makeTranslation(dc.model, mx, my, mz)
-            Mat4.rotateY(dc.model, yaw, dc.tmpMat, dc.scratch)
-            Mat4.rotateX(dc.model, pitch, dc.tmpMat, dc.scratch)
-            val width = if (t.style == TracerStyle.MYTHIC) 0.036f else 0.022f
-            Mat4.scale(dc.model, width, width, len)
-            val fade = max(0f, 1f - t.age / t.maxAge)
-            when (t.style) {
-                TracerStyle.MYTHIC -> unlit.setObject(dc.model, tex.whiteTexId, 0.72f, 0.42f, 1.0f, fade * 0.92f)
-                TracerStyle.ENEMY -> unlit.setObject(dc.model, tex.whiteTexId, 1.0f, 0.34f, 0.18f, fade * 0.88f)
-                TracerStyle.PLAYER -> unlit.setObject(dc.model, tex.whiteTexId, 1.0f, 0.88f, 0.42f, fade * 0.9f)
+            // Lingering supersonic white-silver vapor trail (AWP)
+            if (t.hasVaporTrail && t.style != TracerStyle.MYTHIC) {
+                val vaporFade = (1f - lifeFrac).pow(1.45f) * 0.34f
+                val vaporWidth = t.width * (1.25f + lifeFrac * 1.85f)
+                val mx = (t.start.x + t.end.x) * 0.5f
+                val my = (t.start.y + t.end.y) * 0.5f
+                val mz = (t.start.z + t.end.z) * 0.5f
+                Mat4.makeTranslation(dc.model, mx, my, mz)
+                Mat4.rotateY(dc.model, yaw, dc.tmpMat, dc.scratch)
+                Mat4.rotateX(dc.model, pitch, dc.tmpMat, dc.scratch)
+                Mat4.scale(dc.model, vaporWidth, vaporWidth, len)
+                unlit.setObject(dc.model, tex.whiteTexId, 0.88f, 0.92f, 0.98f, vaporFade)
+                cube.draw()
             }
-            cube.draw()
+
+            // Animated traveling bullet streak segment [tailFrac .. headFrac]
+            val bulletTravelTime = if (t.hasVaporTrail && t.style != TracerStyle.MYTHIC) 0.095f else t.maxAge
+            val travelProg = t.age / max(1e-4f, bulletTravelTime)
+            if (travelProg <= 1.08f) {
+                val clampedHead = min(1f, travelProg * (1f + t.streakFrac * 0.65f))
+                val segFrac = max(0.08f, min(0.85f, t.streakFrac))
+                val clampedTail = max(0f, clampedHead - segFrac)
+                val segLen = max(0.28f, (clampedHead - clampedTail) * len)
+                val midFrac = (clampedHead + clampedTail) * 0.5f
+                val mx = t.start.x + dx * midFrac
+                val my = t.start.y + dy * midFrac
+                val mz = t.start.z + dz * midFrac
+                val fade = max(0f, 1f - travelProg * 0.82f)
+
+                // Outer colored glow streak
+                Mat4.makeTranslation(dc.model, mx, my, mz)
+                Mat4.rotateY(dc.model, yaw, dc.tmpMat, dc.scratch)
+                Mat4.rotateX(dc.model, pitch, dc.tmpMat, dc.scratch)
+                Mat4.scale(dc.model, t.width, t.width, segLen)
+                unlit.setObject(dc.model, tex.whiteTexId, t.r, t.g, t.b, fade * 0.78f)
+                cube.draw()
+
+                // Razor-thin white-hot inner core
+                Mat4.makeTranslation(dc.model, mx, my, mz)
+                Mat4.rotateY(dc.model, yaw, dc.tmpMat, dc.scratch)
+                Mat4.rotateX(dc.model, pitch, dc.tmpMat, dc.scratch)
+                val coreW = t.width * 0.42f
+                Mat4.scale(dc.model, coreW, coreW, segLen * 0.88f)
+                unlit.setObject(dc.model, tex.whiteTexId, 1.0f, 0.98f, 0.92f, fade * 0.96f)
+                cube.draw()
+            }
         }
 
         for (i in vfx.blasts.indices) {
             val b = vfx.blasts[i]
             if (!b.active) continue
+            val fTex = when (b.style) {
+                MuzzleBlastStyle.MYTHIC_PLASMA -> tex.mythicFlashTexId
+                MuzzleBlastStyle.WIDE_FIREBALL -> tex.muzzleFlashWideTexId
+                MuzzleBlastStyle.HEAVY_BRAKE -> tex.muzzleFlashHeavyTexId
+                MuzzleBlastStyle.TACTICAL_CROSS, MuzzleBlastStyle.COMPACT_SMG -> tex.muzzleFlashTexId
+            }
+
+            // 1. Front organic starburst core billboard
+            val coreSize = b.currentScale * 0.34f
             RendererDrawHelpers.setBillboardMatrix(
                 dc.model, b.pos.x, b.pos.y, b.pos.z,
-                b.currentScale * 0.42f, b.currentScale * 0.42f,
+                coreSize, coreSize,
                 dc.camRight, dc.camUp, dc.camFwd, b.rot.z
             )
-            val fTex = if (b.isMythic) tex.mythicFlashTexId else tex.muzzleFlashTexId
-            unlit.setObject(dc.model, fTex, 1f, 1f, 1f, b.alpha)
+            unlit.setObject(dc.model, fTex, b.tintR, b.tintG, b.tintB, b.alpha)
             quad.draw()
 
-            Mat4.makeTranslation(dc.model, b.pos.x, b.pos.y, b.pos.z)
-            Mat4.applyEulerXYZ(dc.model, b.rot.x, b.rot.y, b.rot.z, dc.tmpMat, dc.scratch)
-            Mat4.scale(dc.model, 0.16f * b.ringScale, 0.16f * b.ringScale, 0.16f * b.ringScale)
-            if (b.isMythic) {
-                unlit.setObject(dc.model, tex.whiteTexId, 0.68f, 0.38f, 1f, b.alpha * 0.65f)
-            } else {
-                unlit.setObject(dc.model, tex.whiteTexId, 1f, 0.72f, 0.25f, b.alpha * 0.55f)
+            // 2. Crossed 3D axial supersonic flame plumes & compensator side jets (only on real muzzle blasts)
+            if (!b.isImpactFlash && b.plumeLength > 0.01f) {
+                val fx = b.dir.x
+                val fy = b.dir.y
+                val fz = b.dir.z
+                val refX = if (abs(fy) > 0.9f) 1f else 0f
+                val refY = if (abs(fy) > 0.9f) 0f else 1f
+                val refZ = 0f
+                var rx = fy * refZ - fz * refY
+                var ry = fz * refX - fx * refZ
+                var rz = fx * refY - fy * refX
+                val rLen = max(1e-4f, hypot(rx, hypot(ry, rz)))
+                rx /= rLen; ry /= rLen; rz /= rLen
+                val ux = ry * fz - rz * fy
+                val uy = rz * fx - rx * fz
+                val uz = rx * fy - ry * fx
+
+                val rollC = cos(b.rot.z * 0.45f)
+                val rollS = sin(b.rot.z * 0.45f)
+                val a1x = ux * rollC + rx * rollS
+                val a1y = uy * rollC + ry * rollS
+                val a1z = uz * rollC + rz * rollS
+                val a2x = -ux * rollS + rx * rollC
+                val a2y = -uy * rollS + ry * rollC
+                val a2z = -uz * rollS + rz * rollC
+
+                val scaleRatio = b.currentScale / max(0.15f, b.baseScale)
+                val pLen = b.plumeLength * (0.72f + 0.35f * scaleRatio)
+                val pWid = b.plumeWidth * (0.75f + 0.30f * scaleRatio)
+                val cx = b.pos.x + fx * (pLen * 0.46f)
+                val cy = b.pos.y + fy * (pLen * 0.46f)
+                val cz = b.pos.z + fz * (pLen * 0.46f)
+
+                GLES30.glDisable(GLES30.GL_CULL_FACE)
+                // Orthogonal axial plume quad #1
+                setBasisMatrix(
+                    dc.model,
+                    fx * pLen, fy * pLen, fz * pLen,
+                    a1x * pWid, a1y * pWid, a1z * pWid,
+                    a2x, a2y, a2z,
+                    cx, cy, cz
+                )
+                unlit.setObject(dc.model, tex.muzzlePlumeTexId, b.tintR, b.tintG, b.tintB, b.alpha * 0.92f)
+                quad.draw()
+
+                // Orthogonal axial plume quad #2
+                setBasisMatrix(
+                    dc.model,
+                    fx * pLen, fy * pLen, fz * pLen,
+                    a2x * pWid, a2y * pWid, a2z * pWid,
+                    -a1x, -a1y, -a1z,
+                    cx, cy, cz
+                )
+                unlit.setObject(dc.model, tex.muzzlePlumeTexId, b.tintR, b.tintG, b.tintB, b.alpha * 0.88f)
+                quad.draw()
+
+                // Compensator horizontal baffle side jets (AK47, AKS, Deagle, AWP)
+                if (b.sideJetScale > 0.01f) {
+                    val sLen = 0.24f * b.sideJetScale * (0.75f + 0.3f * scaleRatio)
+                    val sWid = 0.11f * b.sideJetScale * (0.75f + 0.3f * scaleRatio)
+                    val baseOffset = 0.03f
+                    for (sign in intArrayOf(-1, 1)) {
+                        val sdx = rx * sign
+                        val sdy = ry * sign
+                        val sdz = rz * sign
+                        val jx = b.pos.x + fx * baseOffset + sdx * (sLen * 0.46f)
+                        val jy = b.pos.y + fy * baseOffset + sdy * (sLen * 0.46f)
+                        val jz = b.pos.z + fz * baseOffset + sdz * (sLen * 0.46f)
+                        setBasisMatrix(
+                            dc.model,
+                            sdx * sLen, sdy * sLen, sdz * sLen,
+                            ux * sWid, uy * sWid, uz * sWid,
+                            fx, fy, fz,
+                            jx, jy, jz
+                        )
+                        unlit.setObject(dc.model, tex.muzzlePlumeTexId, b.tintR, b.tintG, b.tintB, b.alpha * 0.78f)
+                        quad.draw()
+
+                        setBasisMatrix(
+                            dc.model,
+                            sdx * sLen, sdy * sLen, sdz * sLen,
+                            fx * sWid, fy * sWid, fz * sWid,
+                            -ux, -uy, -uz,
+                            jx, jy, jz
+                        )
+                        unlit.setObject(dc.model, tex.muzzlePlumeTexId, b.tintR, b.tintG, b.tintB, b.alpha * 0.72f)
+                        quad.draw()
+                    }
+                }
+                GLES30.glEnable(GLES30.GL_CULL_FACE)
             }
-            ring.draw()
+
+            // 3. Subtle shockwave pressure ring ONLY for heavy-caliber / mythic blasts
+            if (b.hasShockRing) {
+                val fyaw = atan2(b.dir.x, b.dir.z)
+                val fhoriz = hypot(b.dir.x, b.dir.z)
+                val fpitch = -atan2(b.dir.y, max(1e-4f, fhoriz))
+                Mat4.makeTranslation(
+                    dc.model,
+                    b.pos.x + b.dir.x * 0.08f,
+                    b.pos.y + b.dir.y * 0.08f,
+                    b.pos.z + b.dir.z * 0.08f
+                )
+                Mat4.rotateY(dc.model, fyaw, dc.tmpMat, dc.scratch)
+                Mat4.rotateX(dc.model, fpitch, dc.tmpMat, dc.scratch)
+                val rs = 0.14f * b.ringScale
+                Mat4.scale(dc.model, rs, rs, rs)
+                if (b.isMythic) {
+                    unlit.setObject(dc.model, tex.whiteTexId, 0.52f, 0.86f, 1.0f, b.alpha * 0.42f)
+                } else {
+                    unlit.setObject(dc.model, tex.whiteTexId, b.tintR, b.tintG * 0.9f, b.tintB * 0.8f, b.alpha * 0.28f)
+                }
+                ring.draw()
+            }
         }
 
         for (i in vfx.diamondShards.indices) {
@@ -659,5 +914,18 @@ internal object WorldEntitiesRenderer {
 
         GLES30.glDepthMask(true)
         GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    private fun setBasisMatrix(
+        m: FloatArray,
+        ux: Float, uy: Float, uz: Float,
+        vx: Float, vy: Float, vz: Float,
+        wx: Float, wy: Float, wz: Float,
+        tx: Float, ty: Float, tz: Float
+    ) {
+        m[0] = ux; m[1] = uy; m[2] = uz; m[3] = 0f
+        m[4] = vx; m[5] = vy; m[6] = vz; m[7] = 0f
+        m[8] = wx; m[9] = wy; m[10] = wz; m[11] = 0f
+        m[12] = tx; m[13] = ty; m[14] = tz; m[15] = 1f
     }
 }

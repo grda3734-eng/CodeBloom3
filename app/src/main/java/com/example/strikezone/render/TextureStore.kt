@@ -65,8 +65,12 @@ class TextureStore {
     var defaultPbrTexId: Int = 0; private set
     var shadowBlobTexId: Int = 0; private set
     var muzzleFlashTexId: Int = 0; private set
+    var muzzleFlashHeavyTexId: Int = 0; private set
+    var muzzleFlashWideTexId: Int = 0; private set
+    var muzzlePlumeTexId: Int = 0; private set
     var mythicFlashTexId: Int = 0; private set
     var smokeTexId: Int = 0; private set
+    var bulletHoleTexId: Int = 0; private set
 
     fun init(context: Context) {
         if (allOwnedTexIds.isNotEmpty()) return
@@ -75,9 +79,13 @@ class TextureStore {
         defaultPbrTexId = uploadSolidRgba(128, 128, 170, 255)
 
         shadowBlobTexId = uploadAlphaBitmap(TextureGeneratorsGear.radialShadow(), repeat = false)
-        muzzleFlashTexId = uploadAlphaBitmap(TextureGeneratorsGear.starburstFlash(false), repeat = false)
-        mythicFlashTexId = uploadAlphaBitmap(TextureGeneratorsGear.starburstFlash(true), repeat = false)
+        muzzleFlashTexId = uploadAlphaBitmap(TextureGeneratorsGear.muzzleFlashVariant(0), repeat = false)
+        muzzleFlashHeavyTexId = uploadAlphaBitmap(TextureGeneratorsGear.muzzleFlashVariant(1), repeat = false)
+        muzzleFlashWideTexId = uploadAlphaBitmap(TextureGeneratorsGear.muzzleFlashVariant(2), repeat = false)
+        mythicFlashTexId = uploadAlphaBitmap(TextureGeneratorsGear.muzzleFlashVariant(3), repeat = false)
+        muzzlePlumeTexId = uploadAlphaBitmap(TextureGeneratorsGear.muzzleFlamePlume(), repeat = false)
         smokeTexId = uploadAlphaBitmap(TextureGeneratorsGear.smokePuff(), repeat = false)
+        bulletHoleTexId = uploadAlphaBitmap(TextureGeneratorsGear.bulletHoleDecal(), repeat = false)
 
         darkSteel = uploadSurface(TextureGeneratorsGear.brushedMetal(36, 40, 46), 1.4f, 0.72f)
         brushedSteel = uploadSurface(TextureGeneratorsGear.brushedMetal(142, 150, 162), 1.3f, 0.56f)

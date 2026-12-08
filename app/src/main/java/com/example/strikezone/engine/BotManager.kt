@@ -1276,9 +1276,10 @@ class BotManager {
         val angularSpread = weaponSpreadRad * diffCfg.aimSpreadMult * crouchStability
         val pelletCount = if (bot.weapon == WeaponId.SHOTGUN) 5 else 1
 
+        val isMythicBot = bot.weapon == WeaponId.AK47_MYTHIC
         val distToPlayer = bot.position.distanceTo(playerEyePos)
         if (distToPlayer < 36f) {
-            vfx.spawnMuzzleFlash(muzzleWorld, tmpFwd, false)
+            vfx.spawnMuzzleFlash(muzzleWorld, tmpFwd, isMythicBot, bot.weapon)
         }
         sound.playBotShot(bot.weapon, distToPlayer)
 
@@ -1326,7 +1327,7 @@ class BotManager {
                         muzzleWorld.z + rayDir.z * distHit
                     )
                     if (p == 0 || p % 2 == 0) {
-                        vfx.spawnTracer(muzzleWorld, shotEnd, TracerStyle.ENEMY)
+                        vfx.spawnTracer(muzzleWorld, shotEnd, TracerStyle.ENEMY, bot.weapon)
                     }
                     playerTotalDmg += baseDmgPerHit * (if (isHead) 1.35f else 1f)
                     if (isHead) playerAnyHead = true
@@ -1337,10 +1338,10 @@ class BotManager {
                         muzzleWorld.z + rayDir.z * hitMapDist
                     )
                     if (p == 0 || p % 2 == 0) {
-                        vfx.spawnTracer(muzzleWorld, shotEnd, TracerStyle.ENEMY)
+                        vfx.spawnTracer(muzzleWorld, shotEnd, TracerStyle.ENEMY, bot.weapon)
                     }
                     if (p == 0 && distToPlayer < 32f) {
-                        vfx.spawnImpact(shotEnd, tmpHitNormal, false)
+                        vfx.spawnImpact(shotEnd, tmpHitNormal, false, isMythicBot, bot.weapon)
                     }
                 } else {
                     shotEnd.set(
@@ -1348,7 +1349,7 @@ class BotManager {
                         muzzleWorld.y + rayDir.y * 50f,
                         muzzleWorld.z + rayDir.z * 50f
                     )
-                    if (p == 0) vfx.spawnTracer(muzzleWorld, shotEnd, TracerStyle.ENEMY)
+                    if (p == 0) vfx.spawnTracer(muzzleWorld, shotEnd, TracerStyle.ENEMY, bot.weapon)
                 }
             } else if (bestTargetBot != null) {
                 val bHit = raycastSingleBot(
@@ -1357,10 +1358,10 @@ class BotManager {
                 )
                 if (bHit != null) {
                     if (p == 0 || p % 2 == 0) {
-                        vfx.spawnTracer(muzzleWorld, bHit.point, TracerStyle.ENEMY)
+                        vfx.spawnTracer(muzzleWorld, bHit.point, TracerStyle.ENEMY, bot.weapon)
                     }
                     if (p == 0 && distToPlayer < 32f) {
-                        vfx.spawnImpact(bHit.point, bHit.normal, true)
+                        vfx.spawnImpact(bHit.point, bHit.normal, true, isMythicBot, bot.weapon, bHit.isHeadshot)
                     }
                     botTotalDmg += baseDmgPerHit * (if (bHit.isHeadshot) 1.45f else 1f)
                     if (bHit.isHeadshot) botAnyHead = true
@@ -1371,8 +1372,8 @@ class BotManager {
                         muzzleWorld.z + rayDir.z * hitMapDist
                     )
                     if (p == 0) {
-                        vfx.spawnTracer(muzzleWorld, shotEnd, TracerStyle.ENEMY)
-                        if (distToPlayer < 32f) vfx.spawnImpact(shotEnd, tmpHitNormal, false)
+                        vfx.spawnTracer(muzzleWorld, shotEnd, TracerStyle.ENEMY, bot.weapon)
+                        if (distToPlayer < 32f) vfx.spawnImpact(shotEnd, tmpHitNormal, false, isMythicBot, bot.weapon)
                     }
                 } else {
                     shotEnd.set(
@@ -1380,7 +1381,7 @@ class BotManager {
                         muzzleWorld.y + rayDir.y * 50f,
                         muzzleWorld.z + rayDir.z * 50f
                     )
-                    if (p == 0) vfx.spawnTracer(muzzleWorld, shotEnd, TracerStyle.ENEMY)
+                    if (p == 0) vfx.spawnTracer(muzzleWorld, shotEnd, TracerStyle.ENEMY, bot.weapon)
                 }
             }
         }
