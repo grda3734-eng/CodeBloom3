@@ -22,6 +22,7 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
     private val prims = PrimitiveLibrary()
     private val tex = TextureStore()
     private val glbWeapons: Map<WeaponId, GlbWeaponModel> = mapOf(
+        WeaponId.M4A1 to GlbWeaponModel(),
         WeaponId.AK47 to GlbWeaponModel(),
         WeaponId.AKS_TACTICAL to GlbWeaponModel()
     )
@@ -95,6 +96,19 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
                 return false
             }
             3 -> {
+                glbWeapons[WeaponId.M4A1]?.loadFromAssets(
+                    appContext,
+                    GlbNormalizeSpec(
+                        assetName = "mk18.glb",
+                        scale = 1.18f,
+                        pivotX = 0f,
+                        pivotY = 0.116f,
+                        pivotZ = 0.065f,
+                        preRotYDeg = 180f,
+                        useNodeHierarchy = true,
+                        maxTexDim = 1024
+                    )
+                )
                 glbWeapons[WeaponId.AK47]?.loadFromAssets(appContext, "ak_47.glb")
                 glbWeapons[WeaponId.AKS_TACTICAL]?.loadFromAssets(
                     appContext,

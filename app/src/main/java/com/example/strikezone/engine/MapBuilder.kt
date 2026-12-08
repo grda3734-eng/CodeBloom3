@@ -645,30 +645,41 @@ class MapStructureBuilder {
     }
 
     fun addMilitaryTruck(x: Float, z: Float, rotY: Float, colorMat: MatTag = MatTag.MILITARY_GREEN) {
-        emitVehicleBox(x, z, rotY, 0f, 0.48f, 0f, 2.46f, 0.34f, 6.55f, MatTag.STEEL)
-        emitVehicleBox(x, z, rotY, 0f, 0.62f, 3.32f, 2.48f, 0.36f, 0.24f, MatTag.STEEL)
-        emitVehicleBox(x, z, rotY, 0f, 1.24f, 1.92f, 2.34f, 1.22f, 2.05f, colorMat)
-        emitVehicleBox(x, z, rotY, 0f, 1.88f, 1.55f, 2.32f, 0.42f, 1.45f, colorMat)
-        emitVehicleBox(x, z, rotY, 0f, 1.78f, 2.45f, 2.08f, 0.56f, 0.42f, MatTag.GLASS_DARK, 0f, 0f, 0f, MapShape.WEDGE)
-        emitVehicleBox(x, z, rotY, 0f, 1.24f, 2.86f, 2.18f, 0.64f, 1.02f, colorMat)
-        emitVehicleBox(x, z, rotY, 0f, 1.18f, 3.38f, 1.36f, 0.5f, 0.08f, MatTag.CAR_GRILLE)
-        emitVehicleBox(x, z, rotY, -0.84f, 1.15f, 3.38f, 0.28f, 0.22f, 0.08f, MatTag.HEADLIGHT)
-        emitVehicleBox(x, z, rotY, 0.84f, 1.15f, 3.38f, 0.28f, 0.22f, 0.08f, MatTag.HEADLIGHT)
-        emitVehicleBox(x, z, rotY, -1.24f, 1.95f, 1.05f, 0.14f, 1.45f, 0.14f, MatTag.CHROME)
-        emitVehicleBox(x, z, rotY, -1.3f, 1.68f, 2.15f, 0.12f, 0.32f, 0.16f, MatTag.STEEL)
-        emitVehicleBox(x, z, rotY, 1.3f, 1.68f, 2.15f, 0.12f, 0.32f, 0.16f, MatTag.STEEL)
-        emitVehicleBox(x, z, rotY, 0f, 1.12f, -1.25f, 2.48f, 0.88f, 4.05f, colorMat)
-        emitVehicleBox(x, z, rotY, 0f, 1.98f, -1.25f, 2.38f, 0.92f, 3.92f, MatTag.CANVAS_OLIVE)
-        emitVehicleBox(x, z, rotY, -0.92f, 0.85f, -3.28f, 0.32f, 0.18f, 0.08f, MatTag.TAILLIGHT)
-        emitVehicleBox(x, z, rotY, 0.92f, 0.85f, -3.28f, 0.32f, 0.18f, 0.08f, MatTag.TAILLIGHT)
-        for (wz in floatArrayOf(-2.25f, -0.55f, 2.05f)) {
-            for (wx in floatArrayOf(-1.15f, 1.15f)) {
-                emitVehicleWheel(x, z, rotY, wx, wz, 0.48f, 0.38f)
-            }
+        val (tr, tg, tb) = when (colorMat) {
+            MatTag.SANDSTONE -> Triple(1.16f, 1.07f, 0.88f)
+            MatTag.STEEL -> Triple(0.92f, 0.96f, 1.02f)
+            else -> Triple(1f, 1f, 1f)
         }
-        addVehicleLocalCollider(x, z, rotY, 0f, -1.25f, 1.24f, 2.04f, 0f, 2.44f)
-        addVehicleLocalCollider(x, z, rotY, 0f, 1.65f, 1.18f, 0.88f, 0f, 2.12f)
-        addVehicleLocalCollider(x, z, rotY, 0f, 2.94f, 1.12f, 0.48f, 0f, 1.58f)
+        addShermanTank(x, z, rotY, scale = 1.0f, tintR = tr, tintG = tg, tintB = tb)
+    }
+
+    fun addShermanTank(
+        x: Float,
+        z: Float,
+        rotY: Float,
+        scale: Float = 1.0f,
+        tintR: Float = 1f,
+        tintG: Float = 1f,
+        tintB: Float = 1f
+    ) {
+        props.add(
+            MapPropSpec(
+                kind = MapPropKind.SHERMAN_TANK,
+                x = x,
+                y = 0f,
+                z = z,
+                rotY = rotY,
+                scaleX = scale,
+                scaleY = scale,
+                scaleZ = scale,
+                tintR = tintR,
+                tintG = tintG,
+                tintB = tintB
+            )
+        )
+        // Accurate lower armored hull + upper turret colliders matching real tank silhouette
+        addVehicleLocalCollider(x, z, rotY, 0f, 0f, 1.42f * scale, 2.86f * scale, 0f, 1.66f * scale)
+        addVehicleLocalCollider(x, z, rotY, 0f, 0.18f * scale, 0.98f * scale, 1.18f * scale, 1.66f * scale, 2.66f * scale)
     }
 
     fun addSedan(x: Float, z: Float, rotY: Float, mat: MatTag) {
@@ -728,30 +739,10 @@ class MapStructureBuilder {
     }
 
     fun addHumvee(x: Float, z: Float, rotY: Float, desertTan: Boolean) {
-        val pi = PI.toFloat()
-        val mat = if (desertTan) MatTag.SANDSTONE else MatTag.MILITARY_GREEN
-        emitVehicleBox(x, z, rotY, 0f, 0.78f, 0f, 2.24f, 0.72f, 4.65f, mat)
-        emitVehicleBox(x, z, rotY, 0f, 1.22f, 1.52f, 2.02f, 0.22f, 1.55f, mat, 0f, 0f, 0f, MapShape.WEDGE)
-        emitVehicleBox(x, z, rotY, 0f, 0.82f, 2.38f, 2.18f, 0.42f, 0.2f, MatTag.STEEL)
-        emitVehicleBox(x, z, rotY, 0f, 0.98f, 2.34f, 1.24f, 0.36f, 0.06f, MatTag.CAR_GRILLE)
-        emitVehicleBox(x, z, rotY, -0.82f, 0.96f, 2.34f, 0.26f, 0.2f, 0.06f, MatTag.HEADLIGHT)
-        emitVehicleBox(x, z, rotY, 0.82f, 0.96f, 2.34f, 0.26f, 0.2f, 0.06f, MatTag.HEADLIGHT)
-        emitVehicleBox(x, z, rotY, 0f, 1.66f, -0.25f, 1.98f, 0.26f, 2.15f, mat)
-        emitVehicleBox(x, z, rotY, 0f, 1.44f, 0.76f, 1.88f, 0.48f, 0.42f, MatTag.GLASS_DARK, 0f, 0f, 0f, MapShape.WEDGE)
-        emitVehicleBox(x, z, rotY, 0f, 1.42f, -0.35f, 1.96f, 0.46f, 1.95f, MatTag.GLASS_DARK)
-        emitVehicleBox(x, z, rotY, 0f, 1.42f, -0.35f, 2.02f, 0.5f, 0.16f, mat)
-        emitVehicleBox(x, z, rotY, 0f, 1.38f, -1.78f, 1.98f, 0.54f, 1.08f, mat, 0f, pi, 0f, MapShape.WEDGE)
-        val tx = x - sin(rotY) * 0.2f
-        val tz = z - cos(rotY) * 0.2f
-        addCylinder(0.46f, 0.22f, tx, 1.88f, tz, MatTag.STEEL)
-        emitVehicleBox(x, z, rotY, -0.88f, 0.88f, -2.34f, 0.28f, 0.18f, 0.06f, MatTag.TAILLIGHT)
-        emitVehicleBox(x, z, rotY, 0.88f, 0.88f, -2.34f, 0.28f, 0.18f, 0.06f, MatTag.TAILLIGHT)
-        for (wz in floatArrayOf(-1.52f, 1.52f)) {
-            for (wx in floatArrayOf(-1.05f, 1.05f)) {
-                emitVehicleWheel(x, z, rotY, wx, wz, 0.45f, 0.36f)
-            }
+        if (desertTan) {
+            addShermanTank(x, z, rotY, scale = 0.86f, tintR = 1.18f, tintG = 1.08f, tintB = 0.86f)
+        } else {
+            addShermanTank(x, z, rotY, scale = 0.88f)
         }
-        addVehicleLocalCollider(x, z, rotY, 0f, 0f, 1.14f, 2.36f, 0f, 1.16f)
-        addVehicleLocalCollider(x, z, rotY, 0f, -0.45f, 1.02f, 1.48f, 1.16f, 1.98f)
     }
 }

@@ -72,15 +72,15 @@ object WeaponMounts {
 
     val WEAPON_MOUNTS: Map<WeaponId, WeaponMountSpec> = mapOf(
         WeaponId.M4A1 to WeaponMountSpec(
-            hipOffset = Vec3(0.2f, -0.185f, -0.44f),
-            adsOffset = Vec3(0f, -0.074f, -0.25f),
-            muzzleLocal = Vec3(0f, 0.01f, -0.71f),
-            ejectLocal = Vec3(0.034f, 0.016f, -0.02f),
-            magRestPos = Vec3(0f, -0.045f, -0.082f),
-            chargingRestZ = 0.132f,
-            chargingHandOffset = Vec3(-0.045f, 0.036f, 0.145f),
-            leftHandRestPos = Vec3(-0.022f, -0.036f, -0.22f),
-            rightGripPos = Vec3(0.01f, -0.058f, 0.088f)
+            hipOffset = Vec3(0.195f, -0.175f, -0.43f),
+            adsOffset = Vec3(0f, -0.062f, -0.24f),
+            muzzleLocal = Vec3(0f, 0.004f, -0.515f),
+            ejectLocal = Vec3(0.032f, 0.012f, -0.02f),
+            magRestPos = Vec3(0f, -0.095f, -0.120f),
+            chargingRestZ = 0.095f,
+            chargingHandOffset = Vec3(-0.042f, 0.030f, 0.115f),
+            leftHandRestPos = Vec3(-0.018f, -0.032f, -0.245f),
+            rightGripPos = Vec3(0.008f, -0.068f, 0.078f)
         ),
         WeaponId.AK47 to WeaponMountSpec(
             hipOffset = Vec3(0.2f, -0.185f, -0.44f),

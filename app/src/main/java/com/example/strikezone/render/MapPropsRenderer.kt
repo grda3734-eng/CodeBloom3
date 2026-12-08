@@ -129,6 +129,16 @@ internal class MapPropStore {
             preRotYDeg = 90f,
             useNodeHierarchy = true,
             maxTexDim = 512
+        ),
+        listOf(MapPropKind.SHERMAN_TANK) to GlbNormalizeSpec(
+            assetName = "prop_sherman_tank.glb",
+            scale = 0.62f,
+            pivotX = 0f,
+            pivotY = 0f,
+            pivotZ = 0f,
+            preRotYDeg = 180f,
+            useNodeHierarchy = true,
+            maxTexDim = 768
         )
     )
 

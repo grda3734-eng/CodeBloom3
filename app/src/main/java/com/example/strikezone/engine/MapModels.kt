@@ -102,7 +102,8 @@ enum class MapPropKind {
     CONCRETE_BARRIER,
     ATTACK_CHOPPER,
     STREET_LAMP,
-    WOOD_PALLET
+    WOOD_PALLET,
+    SHERMAN_TANK
 }
 
 data class MapPropSpec(
