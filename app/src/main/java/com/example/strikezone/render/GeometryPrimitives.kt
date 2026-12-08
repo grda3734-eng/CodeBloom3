@@ -26,7 +26,14 @@ enum class PrimitiveShape {
     TAPERED_LIMB,
     ARMOR_PLATE,
     TAC_HEAD,
-    TAC_HELMET
+    TAC_HELMET,
+    SCULPTED_TORSO,
+    PLATE_CARRIER,
+    PELVIS,
+    ANATOMY_LIMB,
+    COMBAT_BOOT,
+    CURVED_VISOR,
+    GLOVED_HAND
 }
 
 class GlGeometry(
@@ -822,10 +829,17 @@ class PrimitiveLibrary {
         geometries[PrimitiveShape.RING] = GeometryBuilders.uploadInterleaved(GeometryBuilders.buildUnitRingData(20, 10))
         geometries[PrimitiveShape.BLADE_CLIP_POINT] = GeometryBuilders.uploadInterleaved(GeometryBuilders.buildClipPointBladeData())
         geometries[PrimitiveShape.BLADE_KATANA] = GeometryBuilders.uploadInterleaved(GeometryBuilders.buildKatanaBladeData())
-        geometries[PrimitiveShape.TAPERED_LIMB] = GeometryBuilders.uploadInterleaved(GeometryBuilders.buildTaperedLimbData(14))
+        geometries[PrimitiveShape.TAPERED_LIMB] = GeometryBuilders.uploadInterleaved(GeometryBuilders.buildTaperedLimbData(18))
         geometries[PrimitiveShape.ARMOR_PLATE] = GeometryBuilders.uploadInterleaved(GeometryBuilders.buildArmorPlateData())
-        geometries[PrimitiveShape.TAC_HEAD] = GeometryBuilders.uploadInterleaved(GeometryBuilders.buildTacHeadData(16, 12))
-        geometries[PrimitiveShape.TAC_HELMET] = GeometryBuilders.uploadInterleaved(GeometryBuilders.buildTacHelmetData(16))
+        geometries[PrimitiveShape.TAC_HEAD] = GeometryBuilders.uploadInterleaved(OperatorGeometry.buildSculptedHeadData(32, 22))
+        geometries[PrimitiveShape.TAC_HELMET] = GeometryBuilders.uploadInterleaved(OperatorGeometry.buildFastHelmetData(32, 10))
+        geometries[PrimitiveShape.SCULPTED_TORSO] = GeometryBuilders.uploadInterleaved(OperatorGeometry.buildSculptedTorsoData(28, 18))
+        geometries[PrimitiveShape.PLATE_CARRIER] = GeometryBuilders.uploadInterleaved(OperatorGeometry.buildPlateCarrierData(28, 14))
+        geometries[PrimitiveShape.PELVIS] = GeometryBuilders.uploadInterleaved(OperatorGeometry.buildPelvisData(24, 10))
+        geometries[PrimitiveShape.ANATOMY_LIMB] = GeometryBuilders.uploadInterleaved(OperatorGeometry.buildAnatomyLimbData(22, 14))
+        geometries[PrimitiveShape.COMBAT_BOOT] = GeometryBuilders.uploadInterleaved(OperatorGeometry.buildCombatBootData(22, 14))
+        geometries[PrimitiveShape.CURVED_VISOR] = GeometryBuilders.uploadInterleaved(OperatorGeometry.buildCurvedVisorData(20, 6))
+        geometries[PrimitiveShape.GLOVED_HAND] = GeometryBuilders.uploadInterleaved(OperatorGeometry.buildGlovedHandData(18, 10))
     }
 
     fun get(shape: PrimitiveShape): GlGeometry = geometries[shape]!!

@@ -203,122 +203,403 @@ internal object TextureGeneratorsGear {
 
     fun multicamFabric(baseR: Int, baseG: Int, baseB: Int): Bitmap {
         val w = 256; val h = 256
-        val bmp = TextureNoise.tintPixelBuffer(w, h, baseR, baseG, baseB, 22, baseR + baseG)
-        val c = Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val spots = intArrayOf(
-            TextureNoise.argb(46, 56, 38, 170),
-            TextureNoise.argb(114, 106, 78, 160),
-            TextureNoise.argb(66, 78, 52, 165)
-        )
-        for (i in 0 until 45) {
-            p.color = spots[i % spots.size]
-            val cx = TextureNoise.hash2D(i, 1, 611) * w
-            val cy = TextureNoise.hash2D(i, 2, 611) * h
-            val rx = 12f + TextureNoise.hash2D(i, 3, 611) * 26f
-            val ry = 8f + TextureNoise.hash2D(i, 4, 611) * 20f
-            c.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, p)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val pix = IntArray(w * h)
+        val seed = baseR * 7 + baseG * 13 + baseB * 3
+        for (y in 0 until h) {
+            val ripY = if (y % 6 == 0) -6 else 0
+            val fold = (kotlin.math.sin(y * 0.147f + kotlin.math.sin(y * 0.05f)) * 5f).toInt()
+            for (x in 0 until w) {
+                val nx = x / 42f; val ny = y / 42f
+                val n1 = TextureNoise.fbm2D(nx, ny, seed, 3)
+                val n2 = TextureNoise.fbm2D(x / 18f + 9.2f, y / 18f + 4.7f, seed + 41, 2)
+                val micro = (TextureNoise.hash2D(x, y, seed + 99) - 0.5f) * 14f
+                val ripX = if (x % 6 == 0) -6 else 0
+                val weave = if (((x + y) and 1) == 0) 3 else -3
+
+                var r = baseR.toFloat()
+                var g = baseG.toFloat()
+                var b = baseB.toFloat()
+                when {
+                    n1 > 0.64f -> { // darker tactical patch
+                        r *= 0.64f; g *= 0.66f; b *= 0.68f
+                    }
+                    n1 < 0.34f -> { // lighter dusty/slate patch
+                        r = r * 1.24f + 16f; g = g * 1.22f + 15f; b = b * 1.16f + 12f
+                    }
+                }
+                if (n2 > 0.68f) { // sharp micro-camo fleck
+                    r = r * 0.78f + 10f; g = g * 0.80f + 8f; b = b * 0.74f + 4f
+                }
+                val delta = ripX + ripY + weave + fold + micro
+                val ri = (r + delta).toInt().coerceIn(0, 255)
+                val gi = (g + delta).toInt().coerceIn(0, 255)
+                val bi = (b + delta).toInt().coerceIn(0, 255)
+                pix[y * w + x] = (0xFF shl 24) or (ri shl 16) or (gi shl 8) or bi
+            }
         }
+        bmp.setPixels(pix, 0, w, 0, 0, w, h)
         return bmp
     }
 
     fun molleVest(baseR: Int, baseG: Int, baseB: Int): Bitmap {
-        val bmp = TextureNoise.tintPixelBuffer(256, 256, baseR, baseG, baseB, 18, baseR * 3)
+        val w = 256; val h = 256
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val pix = IntArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                // Cordura 1000D ballistic nylon basket-weave
+                val bx = (x / 2) and 1
+                val by = (y / 2) and 1
+                val weave = if (bx == by) 7 else -7
+                val n = (TextureNoise.hash2D(x, y, baseR * 5 + 17) - 0.5f) * 10f
+                val ri = (baseR + weave + n).toInt().coerceIn(0, 255)
+                val gi = (baseG + weave + n).toInt().coerceIn(0, 255)
+                val bi = (baseB + weave + n).toInt().coerceIn(0, 255)
+                pix[y * w + x] = (0xFF shl 24) or (ri shl 16) or (gi shl 8) or bi
+            }
+        }
+        bmp.setPixels(pix, 0, w, 0, 0, w, h)
         val c = Canvas(bmp)
-        val p = Paint()
-        for (y in 36..210 step 28) {
-            p.color = TextureNoise.argb(baseR - 20, baseG - 20, baseB - 20)
-            c.drawRect(18f, y.toFloat(), 238f, y + 14f, p)
-            p.color = TextureNoise.argb(24, 28, 32, 170)
-            for (x in 36..220 step 28) {
-                c.drawRect(x.toFloat(), y.toFloat(), x + 3f, y + 14f, p)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Raised horizontal PALS/MOLLE webbing straps with drop shadows & bar-tack stitching
+        for (y in 24..228 step 30) {
+            // Drop shadow below strap
+            p.color = TextureNoise.argb(12, 14, 18, 175)
+            c.drawRect(10f, y + 15f, 246f, y + 19f, p)
+            // Strap body
+            p.color = TextureNoise.argb(
+                (baseR - 14).coerceIn(0, 255),
+                (baseG - 14).coerceIn(0, 255),
+                (baseB - 12).coerceIn(0, 255)
+            )
+            c.drawRect(10f, y.toFloat(), 246f, y + 15f, p)
+            // Subtle top bevel highlight
+            p.color = TextureNoise.argb(
+                (baseR + 22).coerceIn(0, 255),
+                (baseG + 22).coerceIn(0, 255),
+                (baseB + 24).coerceIn(0, 255),
+                120
+            )
+            c.drawRect(10f, y.toFloat(), 246f, y + 2.5f, p)
+            // Vertical reinforced bar-tack stitches
+            for (x in 28..228 step 32) {
+                p.color = TextureNoise.argb(18, 20, 24, 210)
+                c.drawRect(x.toFloat(), y.toFloat(), x + 4f, y + 15f, p)
+                p.color = TextureNoise.argb(180, 185, 195, 70)
+                c.drawRect(x + 1.2f, y + 1f, x + 2.6f, y + 14f, p)
             }
         }
         return bmp
     }
 
     fun ghostSkullMask(): Bitmap {
-        val w = 256; val h = 256
+        val w = 512; val h = 512
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        c.drawColor(TextureNoise.argb(30, 34, 40))
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        // Bone-white lower skull + nasal bridge
-        p.color = TextureNoise.argb(232, 228, 218)
-        val skull = Path()
-        skull.moveTo(74f, 112f)
-        skull.quadTo(128f, 92f, 182f, 112f)
-        skull.lineTo(174f, 188f)
-        skull.lineTo(148f, 224f)
-        skull.lineTo(108f, 224f)
-        skull.lineTo(82f, 188f)
-        skull.close()
-        c.drawPath(skull, p)
-
-        // Eye sockets
-        p.color = TextureNoise.argb(22, 24, 28)
-        c.drawOval(76f, 84f, 116f, 118f, p)
-        c.drawOval(140f, 84f, 180f, 118f, p)
-        // Nasal cavity
-        val nose = Path()
-        nose.moveTo(128f, 128f)
-        nose.lineTo(116f, 156f)
-        nose.lineTo(140f, 156f)
-        nose.close()
-        c.drawPath(nose, p)
-        // Teeth slits
-        p.color = TextureNoise.argb(34, 34, 38)
-        for (tx in 96..160 step 13) {
-            c.drawRect(tx.toFloat(), 176f, tx + 4f, 210f, p)
+        val pix = IntArray(w * h)
+        // Dark knitted tactical balaclava fabric background
+        for (y in 0 until h) {
+            val rib = if (y % 4 < 2) 3 else -3
+            for (x in 0 until w) {
+                val knit = if ((x + (y / 2)) % 4 < 2) 2 else -2
+                val n = (TextureNoise.hash2D(x, y, 811) - 0.5f) * 8f
+                val v = (28 + rib + knit + n).toInt().coerceIn(10, 56)
+                pix[y * w + x] = (0xFF shl 24) or (v shl 16) or ((v + 2) shl 8) or (v + 6)
+            }
         }
-        p.color = TextureNoise.argb(24, 26, 30)
-        c.drawRect(88f, 190f, 168f, 194f, p)
-        // Glowing intense irises
-        p.color = TextureNoise.argb(228, 236, 244)
-        c.drawCircle(96f, 102f, 5f, p)
-        c.drawCircle(160f, 102f, 5f, p)
+        bmp.setPixels(pix, 0, w, 0, 0, w, h)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        // Subtle knitted fabric seam lines down sides of balaclava
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 3f
+        p.color = TextureNoise.argb(46, 50, 58, 130)
+        c.drawLine(112f, 40f, 128f, 470f, p)
+        c.drawLine(400f, 40f, 384f, 470f, p)
+        p.style = Paint.Style.FILL
+
+        // Weathered bone-white tactical skull faceplate with dimensional gradient
+        val skull = Path().apply {
+            moveTo(132f, 224f)
+            quadTo(156f, 178f, 212f, 182f)
+            quadTo(256f, 160f, 300f, 182f)
+            quadTo(356f, 178f, 380f, 224f)
+            quadTo(392f, 290f, 362f, 344f)
+            lineTo(342f, 412f)
+            quadTo(302f, 456f, 256f, 462f)
+            quadTo(210f, 456f, 170f, 412f)
+            lineTo(150f, 344f)
+            quadTo(120f, 290f, 132f, 224f)
+            close()
+        }
+        p.shader = android.graphics.RadialGradient(
+            256f, 275f, 195f,
+            intArrayOf(
+                TextureNoise.argb(238, 232, 218),
+                TextureNoise.argb(206, 198, 182),
+                TextureNoise.argb(122, 116, 108)
+            ),
+            floatArrayOf(0.15f, 0.72f, 1.0f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawPath(skull, p)
+        p.shader = null
+
+        // Sculpted zygomatic cheek hollows (gives fierce 3D skeletal depth)
+        p.color = TextureNoise.argb(38, 40, 44, 215)
+        val leftCheek = Path().apply {
+            moveTo(148f, 294f)
+            quadTo(186f, 286f, 194f, 336f)
+            quadTo(176f, 368f, 152f, 348f)
+            close()
+        }
+        val rightCheek = Path().apply {
+            moveTo(364f, 294f)
+            quadTo(326f, 286f, 318f, 336f)
+            quadTo(336f, 368f, 360f, 348f)
+            close()
+        }
+        c.drawPath(leftCheek, p)
+        c.drawPath(rightCheek, p)
+
+        // Subtle weathering scuffs & hairline fractures across skull bone
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 2.4f
+        p.color = TextureNoise.argb(72, 68, 62, 140)
+        c.drawLine(218f, 200f, 204f, 248f, p)
+        c.drawLine(308f, 236f, 332f, 278f, p)
+        c.drawLine(256f, 184f, 253f, 234f, p)
+        p.style = Paint.Style.FILL
+
+        // Deep shadowed eye openings with realistic human eyes peeking through!
+        drawRealisticEye(c, 192f, 198f, 40f, 24f, isLeft = true, eyeBlack = true)
+        drawRealisticEye(c, 320f, 198f, 40f, 24f, isLeft = false, eyeBlack = true)
+
+        // Anatomical split nasal cavity
+        p.color = TextureNoise.argb(20, 22, 26)
+        val leftNostril = Path().apply {
+            moveTo(252f, 246f); lineTo(228f, 304f); quadTo(242f, 316f, 252f, 300f); close()
+        }
+        val rightNostril = Path().apply {
+            moveTo(260f, 246f); lineTo(284f, 304f); quadTo(270f, 316f, 260f, 300f); close()
+        }
+        c.drawPath(leftNostril, p)
+        c.drawPath(rightNostril, p)
+
+        // Detailed contoured skull teeth row
+        p.color = TextureNoise.argb(26, 26, 30)
+        c.drawRoundRect(182f, 356f, 330f, 412f, 14f, 14f, p)
+        for (i in 0 until 7) {
+            val tx = 188f + i * 20f
+            val shade = (224 - kotlin.math.abs(i - 3) * 14).coerceIn(155, 230)
+            p.color = TextureNoise.argb(shade, shade - 6, shade - 16)
+            // Upper tooth
+            c.drawRoundRect(tx, 354f, tx + 15f, 381f, 5f, 5f, p)
+            // Lower tooth
+            c.drawRoundRect(tx + 1f, 386f, tx + 14f, 412f, 5f, 5f, p)
+        }
         return bmp
     }
 
     fun tacticalHalfMask(): Bitmap {
-        val w = 256; val h = 256
+        val w = 512; val h = 512
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(TextureNoise.argb(32, 36, 42))
+        c.drawColor(TextureNoise.argb(26, 30, 36))
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.color = TextureNoise.argb(206, 166, 134)
-        c.drawRect(70f, 80f, 186f, 124f, p)
-        p.color = TextureNoise.argb(26, 28, 34)
-        c.drawOval(80f, 92f, 114f, 112f, p)
-        c.drawOval(142f, 92f, 176f, 112f, p)
-        p.color = TextureNoise.argb(46, 52, 58)
-        for (y in 134..220 step 8) {
-            c.drawLine(82f, y.toFloat(), 174f, y.toFloat(), p)
+
+        // Realistic shaded human upper face skin opening (forehead/brow, nose bridge, cheekbones)
+        p.shader = android.graphics.RadialGradient(
+            256f, 206f, 148f,
+            intArrayOf(
+                TextureNoise.argb(214, 170, 138),
+                TextureNoise.argb(188, 142, 112),
+                TextureNoise.argb(118, 86, 66)
+            ),
+            floatArrayOf(0.18f, 0.70f, 1.0f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRoundRect(114f, 140f, 398f, 258f, 42f, 42f, p)
+        p.shader = null
+
+        // Subtle brow shadow & nose bridge highlight
+        p.color = TextureNoise.argb(92, 62, 46, 110)
+        c.drawRect(120f, 142f, 392f, 178f, p)
+        p.color = TextureNoise.argb(232, 194, 162, 110)
+        c.drawOval(242f, 186f, 270f, 248f, p)
+
+        // Natural dark tactical eyebrows
+        p.color = TextureNoise.argb(42, 32, 26)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 10f
+        p.strokeCap = Paint.Cap.ROUND
+        c.drawLine(152f, 172f, 224f, 178f, p)
+        c.drawLine(360f, 172f, 288f, 178f, p)
+        p.style = Paint.Style.FILL
+
+        // Realistic detailed eyes
+        drawRealisticEye(c, 192f, 202f, 34f, 18f, isLeft = true, eyeBlack = false)
+        drawRealisticEye(c, 320f, 202f, 34f, 18f, isLeft = false, eyeBlack = false)
+
+        // Contoured dark tactical ballistic half-face mesh mask
+        val maskPath = Path().apply {
+            moveTo(106f, 254f)
+            quadTo(256f, 228f, 406f, 254f)
+            lineTo(398f, 470f)
+            lineTo(114f, 470f)
+            close()
         }
+        p.shader = LinearGradient(
+            120f, 240f, 392f, 440f,
+            intArrayOf(
+                TextureNoise.argb(38, 42, 48),
+                TextureNoise.argb(56, 60, 68),
+                TextureNoise.argb(28, 32, 38)
+            ),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        c.drawPath(maskPath, p)
+        p.shader = null
+
+        // Upper edge padded trim seam
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 7f
+        p.color = TextureNoise.argb(74, 80, 90)
+        val trim = Path().apply {
+            moveTo(108f, 254f); quadTo(256f, 228f, 404f, 254f)
+        }
+        c.drawPath(trim, p)
+
+        // Breathable steel-mesh honeycomb ribs over nose & mouth
+        p.strokeWidth = 3f
+        p.color = TextureNoise.argb(22, 24, 28, 200)
+        for (y in 274..422 step 11) {
+            c.drawLine(176f, y.toFloat(), 336f, y.toFloat(), p)
+        }
+        for (x in 182..330 step 14) {
+            c.drawLine(x.toFloat(), 270f, x.toFloat(), 426f, p)
+        }
+        // Dual side respirator filter caps
+        p.style = Paint.Style.FILL
+        p.color = TextureNoise.argb(28, 30, 34)
+        c.drawCircle(154f, 350f, 28f, p)
+        c.drawCircle(358f, 350f, 28f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 4f
+        p.color = TextureNoise.argb(92, 98, 108)
+        c.drawCircle(154f, 350f, 22f, p)
+        c.drawCircle(358f, 350f, 22f, p)
         return bmp
     }
 
+    private fun drawRealisticEye(
+        c: Canvas,
+        cx: Float,
+        cy: Float,
+        rx: Float,
+        ry: Float,
+        isLeft: Boolean,
+        eyeBlack: Boolean
+    ) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (eyeBlack) {
+            p.shader = android.graphics.RadialGradient(
+                cx, cy, rx * 1.35f,
+                intArrayOf(TextureNoise.argb(18, 20, 24, 255), TextureNoise.argb(28, 30, 34, 0)),
+                null, Shader.TileMode.CLAMP
+            )
+            c.drawOval(cx - rx * 1.3f, cy - ry * 1.45f, cx + rx * 1.3f, cy + ry * 1.45f, p)
+            p.shader = null
+            // Subtle human skin eyelid ring inside socket
+            p.color = TextureNoise.argb(148, 114, 92, 165)
+            c.drawOval(cx - rx * 0.72f, cy - ry * 0.65f, cx + rx * 0.72f, cy + ry * 0.65f, p)
+        } else {
+            // Subtle orbital shadow
+            p.color = TextureNoise.argb(122, 86, 66, 130)
+            c.drawOval(cx - rx * 1.05f, cy - ry * 1.15f, cx + rx * 1.05f, cy + ry * 1.15f, p)
+        }
+        // Sclera (slightly off-white shaded)
+        val eRx = rx * 0.62f
+        val eRy = ry * 0.48f
+        p.color = TextureNoise.argb(222, 224, 226)
+        c.drawOval(cx - eRx, cy - eRy, cx + eRx, cy + eRy, p)
+        // Iris (cool tactical steel-hazel)
+        val irisR = eRy * 0.90f
+        p.color = if (eyeBlack) TextureNoise.argb(86, 118, 138) else TextureNoise.argb(78, 66, 52)
+        c.drawCircle(cx, cy, irisR, p)
+        // Pupil
+        p.color = TextureNoise.argb(14, 16, 20)
+        c.drawCircle(cx, cy, irisR * 0.52f, p)
+        // Crisp specular catchlight
+        p.color = TextureNoise.argb(245, 250, 255)
+        val glintOff = if (isLeft) -irisR * 0.3f else -irisR * 0.25f
+        c.drawCircle(cx + glintOff, cy - irisR * 0.3f, irisR * 0.24f, p)
+        // Upper eyelid crease shadow
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 4f
+        p.color = TextureNoise.argb(24, 20, 18, 220)
+        c.drawArc(cx - eRx * 1.05f, cy - eRy * 1.15f, cx + eRx * 1.05f, cy + eRy * 1.0f, 190f, 160f, false, p)
+        p.style = Paint.Style.FILL
+    }
+
     fun ballisticVisor(): Bitmap {
-        val w = 128; val h = 64
+        val w = 256; val h = 128
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        val p = Paint()
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Multi-layer polarized iridium amber-gold tactical lens
         p.shader = LinearGradient(
             0f, 0f, w.toFloat(), h.toFloat(),
-            TextureNoise.argb(246, 152, 42, 235),
-            TextureNoise.argb(198, 72, 18, 240),
+            intArrayOf(
+                TextureNoise.argb(38, 48, 62, 245),
+                TextureNoise.argb(214, 128, 36, 240),
+                TextureNoise.argb(250, 186, 78, 245),
+                TextureNoise.argb(142, 54, 18, 245),
+                TextureNoise.argb(28, 36, 48, 248)
+            ),
+            floatArrayOf(0f, 0.28f, 0.48f, 0.74f, 1f),
             Shader.TileMode.CLAMP
         )
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = null
+        // Diagonal sharp sky reflection sheen
+        p.color = TextureNoise.argb(255, 248, 232, 95)
+        val sheen = Path().apply {
+            moveTo(58f, 0f); lineTo(106f, 0f); lineTo(62f, h.toFloat()); lineTo(24f, h.toFloat()); close()
+        }
+        c.drawPath(sheen, p)
+        // Dark rubber gasket frame border
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 10f
+        p.color = TextureNoise.argb(20, 22, 26)
+        c.drawRect(4f, 4f, w - 4f, h - 4f, p)
         return bmp
     }
 
     fun combatBoot(): Bitmap {
-        val bmp = TextureNoise.tintPixelBuffer(128, 128, 36, 38, 42, 14, 707)
+        val w = 256; val h = 256
+        val bmp = TextureNoise.tintPixelBuffer(w, h, 42, 44, 48, 16, 707)
         val c = Canvas(bmp)
-        val p = Paint()
-        p.color = TextureNoise.argb(20, 22, 24)
-        c.drawRect(0f, 98f, 128f, 128f, p)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Suede upper panel slightly warmer
+        p.color = TextureNoise.argb(56, 54, 52, 130)
+        c.drawRect(0f, 0f, w.toFloat(), 110f, p)
+        // Double-row reinforcement stitching
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 2.5f
+        p.color = TextureNoise.argb(96, 94, 90, 140)
+        c.drawLine(0f, 112f, w.toFloat(), 112f, p)
+        c.drawLine(0f, 118f, w.toFloat(), 118f, p)
+        // Thick vulcanized rubber outsole & lug notches
+        p.style = Paint.Style.FILL
+        p.color = TextureNoise.argb(18, 20, 22)
+        c.drawRect(0f, 198f, w.toFloat(), h.toFloat(), p)
+        p.color = TextureNoise.argb(34, 36, 40)
+        for (x in 0 until w step 18) {
+            c.drawRect(x.toFloat(), 218f, x + 10f, h.toFloat(), p)
+        }
         return bmp
     }
 

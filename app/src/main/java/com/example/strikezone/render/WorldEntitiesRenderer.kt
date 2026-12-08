@@ -9,6 +9,7 @@ import com.example.strikezone.engine.ParticleKind
 import com.example.strikezone.engine.SupplyDropManager
 import com.example.strikezone.engine.TracerStyle
 import com.example.strikezone.engine.VFXManager
+import com.example.strikezone.engine.WeaponMounts
 import com.example.strikezone.model.GameMode
 import com.example.strikezone.model.LootKind
 import com.example.strikezone.model.MeleeId
@@ -27,6 +28,13 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 internal object WorldEntitiesRenderer {
+    private val botBodyRoot = FloatArray(16)
+    private val botUpperRoot = FloatArray(16)
+    private val botWepLocal = FloatArray(16)
+    private val botWepRoot = FloatArray(16)
+    private val botRightHandIk = FloatArray(3)
+    private val botLeftHandIk = FloatArray(3)
+
     fun drawBotsAndCratesPbr(
         botManager: BotManager,
         supplyDrops: SupplyDropManager,
@@ -67,150 +75,227 @@ internal object WorldEntitiesRenderer {
         }
 
         val isFriendly = bot.team == Team.BLUE
-        val suitTex = if (isFriendly) tex.multicamBlue else tex.multicamRed
-        val vestTex = if (isFriendly) tex.molleVestBlue else tex.molleVestRed
-        val headTex = if (isFriendly) tex.ghostMask else tex.halfMask
-        val helmetTintR = if (isFriendly) 0.45f else 0.7f
-        val helmetTintG = if (isFriendly) 0.56f else 0.36f
-        val helmetTintB = if (isFriendly) 0.68f else 0.36f
+        val style = if (isFriendly) {
+            OperatorVisualStyle(
+                suitTex = tex.multicamBlue,
+                vestTex = tex.molleVestBlue,
+                headTex = tex.ghostMask,
+                helmetR = 0.40f, helmetG = 0.50f, helmetB = 0.62f,
+                accentR = 0.26f, accentG = 0.72f, accentB = 1.0f,
+                visorR = 0.90f, visorG = 0.96f, visorB = 1.0f,
+                hasNvg = true
+            )
+        } else {
+            OperatorVisualStyle(
+                suitTex = tex.multicamRed,
+                vestTex = tex.molleVestRed,
+                headTex = tex.halfMask,
+                helmetR = 0.56f, helmetG = 0.32f, helmetB = 0.32f,
+                accentR = 1.0f, accentG = 0.28f, accentB = 0.24f,
+                visorR = 1.0f, visorG = 0.82f, visorB = 0.72f,
+                hasNvg = false
+            )
+        }
 
         val freezeAmt = if (!bot.alive && bot.deathStyle == BotDeathStyle.DIAMOND) {
             min(1f, bot.deathElapsed / 0.45f)
         } else 0f
 
-        fun drawBoxOrShape(
-            shape: PrimitiveShape,
-            localMat: FloatArray,
-            sx: Float, sy: Float, sz: Float,
-            px: Float, py: Float, pz: Float,
-            rx: Float, ry: Float, rz: Float,
-            surface: SurfaceTextures,
-            tr: Float = 1f, tg: Float = 1f, tb: Float = 1f,
-            met: Float = 0.08f, rough: Float = 0.85f
-        ) {
-            Mat4.copy(dc.model, localMat)
-            Mat4.translate(dc.model, px, py, pz)
-            Mat4.applyEulerXYZ(dc.model, rx, ry, rz, dc.tmpMat, dc.scratch)
-            Mat4.scale(dc.model, sx, sy, sz)
-            val geom = prims.get(shape)
-            if (shadowPass && shadowProg != null) {
-                shadowProg.setModel(dc.model)
-                geom.draw()
-                return
-            }
-            Mat4.computeNormalMatrix3x3(dc.normalMat3, dc.model)
-            val fr = tr * (1f - freezeAmt * 0.42f) + 0.52f * freezeAmt
-            val fg = tg * (1f - freezeAmt * 0.62f) + 0.22f * freezeAmt
-            val fb = min(1f, tb + 0.55f * freezeAmt)
-            pbr.setObject(
-                dc.model, dc.normalMat3, surface.albedoTexId, surface.pbrTexId,
-                tintR = fr, tintG = fg, tintB = fb,
-                emissiveR = 0.28f * freezeAmt, emissiveG = 0.1f * freezeAmt, emissiveB = 0.56f * freezeAmt,
-                metalness = met, roughness = rough, bumpScale = 0.26f
-            )
-            geom.draw()
-        }
-
         // Compute body root
-        val bodyRoot = FloatArray(16)
+        val bodyRoot = botBodyRoot
         Mat4.makeTranslation(bodyRoot, bot.position.x, bot.position.y, bot.position.z)
         Mat4.rotateY(bodyRoot, bot.yaw, dc.tmpMat, dc.scratch)
 
+        val sliding = bot.alive && bot.slideTimer > 0f
         if (!bot.alive) {
             val t = min(1f, bot.deathElapsed / 0.58f)
             val ease = 1f - (1f - t).pow(2.4f)
             val bounce = if (t > 0.7f) sin(((t - 0.7f) / 0.3f) * PI.toFloat()) * 0.065f else 0f
             Mat4.translate(bodyRoot, 0f, 0.14f * ease + bounce, 0f)
             Mat4.applyEulerXYZ(bodyRoot, bot.deathDir * 1.48f * ease, 0f, bot.deathSideRoll * ease, dc.tmpMat, dc.scratch)
-        } else if (bot.slideTimer > 0f) {
+        } else if (sliding) {
             Mat4.translate(bodyRoot, 0f, -0.34f, 0f)
             Mat4.rotateX(bodyRoot, -0.78f, dc.tmpMat, dc.scratch)
         } else {
-            val bob = abs(sin(bot.walkPhase)) * 0.052f * bot.walkWeight - bot.crouchAmount * 0.04f
+            val bob = abs(sin(bot.walkPhase)) * 0.044f * bot.walkWeight - bot.crouchAmount * 0.04f
             Mat4.translate(bodyRoot, 0f, -bot.crouchAmount * 0.24f + bob, 0f)
         }
 
-        val walkS = if (bot.alive && bot.slideTimer <= 0f) sin(bot.walkPhase) * 0.56f * bot.walkWeight else 0f
-        val crouchLegBend = bot.crouchAmount * 0.42f
-
-        // Left & Right Legs + Boots
-        for (side in -1..1 step 2) {
-            val legSwing = walkS * side
-            val legRoot = FloatArray(16)
-            Mat4.copy(legRoot, bodyRoot)
-            Mat4.translate(legRoot, side * 0.12f, 0.88f, 0f)
-            Mat4.rotateX(legRoot, legSwing - crouchLegBend, dc.tmpMat, dc.scratch)
-            drawBoxOrShape(PrimitiveShape.TAPERED_LIMB, legRoot, 0.16f, 0.44f, 0.17f, 0f, -0.22f, 0f, 0f, 0f, 0f, suitTex)
-            // Knee pad
-            drawBoxOrShape(PrimitiveShape.CHAMFER_CUBE, legRoot, 0.11f, 0.11f, 0.11f, 0f, -0.42f, 0.04f, 0f, 0f, 0f, tex.polymer, 0.3f, 0.32f, 0.36f)
-            // Shin & Boot
-            val shinRoot = FloatArray(16)
-            Mat4.copy(shinRoot, legRoot)
-            Mat4.translate(shinRoot, 0f, -0.44f, 0f)
-            Mat4.rotateX(shinRoot, crouchLegBend * 1.4f + max(0f, -legSwing * 0.45f), dc.tmpMat, dc.scratch)
-            drawBoxOrShape(PrimitiveShape.TAPERED_LIMB, shinRoot, 0.135f, 0.38f, 0.145f, 0f, -0.19f, 0f, 0f, 0f, 0f, suitTex)
-            drawBoxOrShape(PrimitiveShape.CHAMFER_CUBE, shinRoot, 0.12f, 0.12f, 0.24f, 0f, -0.39f, 0.04f, 0f, 0f, 0f, tex.boot)
-        }
-
-        // Upper Waist Root
-        val upperRoot = FloatArray(16)
-        Mat4.copy(upperRoot, bodyRoot)
-        val waistBob = if (bot.alive) abs(sin(bot.walkPhase)) * 0.03f * bot.walkWeight else 0f
-        Mat4.translate(upperRoot, 0f, 0.98f + waistBob, 0f)
-        if (bot.alive && bot.slideTimer <= 0f) {
-            Mat4.rotateY(upperRoot, cos(bot.walkPhase) * 0.06f * bot.walkWeight, dc.tmpMat, dc.scratch)
-            Mat4.rotateX(upperRoot, 0.07f * bot.walkWeight + bot.crouchAmount * 0.22f, dc.tmpMat, dc.scratch)
-        }
-
-        // Torso + Armor Vest + Backpack + Pouches
-        drawBoxOrShape(PrimitiveShape.ARMOR_PLATE, upperRoot, 0.44f, 0.56f, 0.28f, 0f, 0.24f, 0f, 0f, 0f, 0f, suitTex)
-        drawBoxOrShape(PrimitiveShape.ARMOR_PLATE, upperRoot, 0.48f, 0.44f, 0.32f, 0f, 0.26f, 0.01f, 0f, 0f, 0f, vestTex, 1f, 1f, 1f, 0.18f, 0.72f)
-        drawBoxOrShape(PrimitiveShape.CHAMFER_CUBE, upperRoot, 0.32f, 0.36f, 0.16f, 0f, 0.26f, -0.2f, 0f, 0f, 0f, vestTex)
-        drawBoxOrShape(PrimitiveShape.CHAMFER_CUBE, upperRoot, 0.14f, 0.12f, 0.08f, -0.11f, 0.14f, 0.17f, 0f, 0f, 0f, tex.polymer)
-        drawBoxOrShape(PrimitiveShape.CHAMFER_CUBE, upperRoot, 0.14f, 0.12f, 0.08f, 0.11f, 0.14f, 0.17f, 0f, 0f, 0f, tex.polymer)
-
-        // Head + Helmet + Goggles + Headset
-        drawBoxOrShape(PrimitiveShape.TAC_HEAD, upperRoot, 0.26f, 0.28f, 0.27f, 0f, 0.695f, 0.012f, 0f, 0f, 0f, headTex, 1f, 1f, 1f, 0.06f, 0.68f)
-        drawBoxOrShape(PrimitiveShape.TAC_HELMET, upperRoot, 0.31f, 0.24f, 0.32f, 0f, 0.755f, 0.0f, 0f, 0f, 0f, tex.polymer, helmetTintR, helmetTintG, helmetTintB, 0.32f, 0.48f)
-        drawBoxOrShape(PrimitiveShape.CHAMFER_CUBE, upperRoot, 0.2f, 0.055f, 0.06f, 0f, 0.755f, 0.145f, 0f, 0f, 0f, tex.visor, 1f, 1f, 1f, 0.7f, 0.18f)
-
-        // Right Aim Arm & Held Weapon/Melee
-        val rightArm = FloatArray(16)
-        Mat4.copy(rightArm, upperRoot)
-        Mat4.translate(rightArm, -0.26f, 0.46f, 0f)
         val swingAmt = if (bot.meleeSwingTimer > 0f) sin((bot.meleeSwingTimer / 0.34f) * PI.toFloat()) * 1.15f else 0f
-        if (bot.holdingMelee) {
-            Mat4.applyEulerXYZ(rightArm, 0.85f + swingAmt, -0.15f, -0.12f, dc.tmpMat, dc.scratch)
-        } else {
-            Mat4.applyEulerXYZ(rightArm, 1.18f, 0.18f, -0.1f, dc.tmpMat, dc.scratch)
-        }
-        drawBoxOrShape(PrimitiveShape.TAPERED_LIMB, rightArm, 0.11f, 0.32f, 0.11f, 0f, -0.16f, 0f, 0f, 0f, 0f, suitTex)
-        drawBoxOrShape(PrimitiveShape.TAPERED_LIMB, rightArm, 0.095f, 0.28f, 0.095f, 0f, -0.36f, 0.08f, 0.55f, 0f, 0f, tex.tacticalGlove)
+        val recoilAmt = if (bot.alive && !bot.holdingMelee && bot.flashTimer > 0f) {
+            min(1f, bot.flashTimer / 0.05f)
+        } else 0f
+        val reloading = bot.alive && !bot.holdingMelee && bot.reloadTimer > 0f
+        val swayX = if (bot.alive && !sliding) sin(bot.walkPhase) * 0.012f * bot.walkWeight else 0f
+        val swayY = if (bot.alive && !sliding) abs(cos(bot.walkPhase)) * 0.010f * bot.walkWeight else 0f
 
-        // Left Support Arm
-        val leftArm = FloatArray(16)
-        Mat4.copy(leftArm, upperRoot)
-        Mat4.translate(leftArm, 0.26f, 0.46f, 0f)
-        if (bot.holdingMelee) {
-            Mat4.applyEulerXYZ(leftArm, 0.52f - swingAmt * 0.4f, 0.25f, 0.18f, dc.tmpMat, dc.scratch)
-        } else {
-            Mat4.applyEulerXYZ(leftArm, 1.08f, -0.58f, 0.18f, dc.tmpMat, dc.scratch)
-        }
-        drawBoxOrShape(PrimitiveShape.TAPERED_LIMB, leftArm, 0.11f, 0.32f, 0.11f, 0f, -0.16f, 0f, 0f, 0f, 0f, suitTex)
-        drawBoxOrShape(PrimitiveShape.TAPERED_LIMB, leftArm, 0.095f, 0.28f, 0.095f, 0f, -0.36f, 0.08f, 0.55f, 0f, 0f, tex.tacticalGlove)
+        // Build weapon local transform in upperRoot space FIRST so 2-bone IK locks both hands directly onto the grips
+        val wepLocal = botWepLocal
+        Mat4.identity(wepLocal)
 
-        // Held weapon/melee mounted on upper torso front
-        val wepRoot = FloatArray(16)
-        Mat4.copy(wepRoot, upperRoot)
+        val useRightIk: Boolean
+        val useLeftIk: Boolean
+
+        if (!bot.alive) {
+            // Downed: relax weapon loosely along the right side held in right hand, left arm relaxed out
+            val dropX = -0.32f
+            val dropY = 0.08f
+            val dropZ = 0.16f
+            Mat4.translate(wepLocal, dropX, dropY, dropZ)
+            Mat4.applyEulerXYZ(wepLocal, 0.65f, 0.35f, -0.55f, dc.tmpMat, dc.scratch)
+            Mat4.rotateY(wepLocal, PI.toFloat(), dc.tmpMat, dc.scratch)
+            if (bot.holdingMelee) {
+                val mount = WeaponMounts.MELEE_MOUNTS.getValue(bot.meleeId)
+                OperatorRenderer.transformPoint(wepLocal, mount.rightGripPos.x, mount.rightGripPos.y, mount.rightGripPos.z, botRightHandIk)
+            } else {
+                val mount = WeaponMounts.WEAPON_MOUNTS.getValue(bot.weapon)
+                OperatorRenderer.transformPoint(wepLocal, mount.rightGripPos.x, mount.rightGripPos.y, mount.rightGripPos.z, botRightHandIk)
+            }
+            useRightIk = true
+            useLeftIk = false
+        } else if (bot.holdingMelee) {
+            val isKatana = bot.meleeId == MeleeId.KATANA
+            val meleeScale = if (isKatana) 0.85f else 1f
+            val baseX = if (isKatana) -0.10f - swingAmt * 0.04f else -0.20f + swingAmt * 0.09f
+            val baseY = (if (isKatana) 0.32f else 0.30f) + swayY - swingAmt * 0.07f
+            val baseZ = (if (isKatana) 0.30f else 0.31f) + swingAmt * 0.10f
+            Mat4.translate(wepLocal, baseX + swayX, baseY, baseZ)
+            // Blade local -Z becomes +Z after rotateY(PI); negative rx tilts blade UP and forward at rest, positive rx slashes DOWN & across
+            val pitch = -0.78f + swingAmt * 1.48f
+            val yaw = 0.16f - swingAmt * 0.58f
+            val roll = if (isKatana) -0.34f + swingAmt * 0.32f else -0.22f + swingAmt * 0.28f
+            Mat4.applyEulerXYZ(wepLocal, pitch, yaw, roll, dc.tmpMat, dc.scratch)
+            Mat4.rotateY(wepLocal, PI.toFloat(), dc.tmpMat, dc.scratch)
+            if (meleeScale != 1f) {
+                Mat4.scale(wepLocal, meleeScale, meleeScale, meleeScale)
+            }
+
+            val mount = WeaponMounts.MELEE_MOUNTS.getValue(bot.meleeId)
+            OperatorRenderer.transformPoint(
+                wepLocal,
+                mount.rightGripPos.x, mount.rightGripPos.y, mount.rightGripPos.z,
+                botRightHandIk
+            )
+            useRightIk = true
+            if (isKatana) {
+                OperatorRenderer.transformPoint(
+                    wepLocal,
+                    mount.leftHandRestPos.x, mount.leftHandRestPos.y, mount.leftHandRestPos.z,
+                    botLeftHandIk
+                )
+            } else {
+                // Raised tactical left guard hand in front of chest
+                botLeftHandIk[0] = 0.16f - swingAmt * 0.05f
+                botLeftHandIk[1] = 0.30f + swayY
+                botLeftHandIk[2] = 0.28f - swingAmt * 0.06f
+            }
+            useLeftIk = true
+        } else {
+            val isPistol = bot.weapon == WeaponId.DEAGLE
+            val baseX = when {
+                isPistol -> -0.04f
+                sliding -> -0.05f
+                else -> -0.062f
+            }
+            val baseY = when {
+                reloading -> 0.31f
+                sliding -> 0.34f
+                isPistol -> 0.365f
+                else -> 0.355f
+            } + swayY + recoilAmt * 0.012f
+            val baseZ = when (bot.weapon) {
+                WeaponId.DEAGLE -> 0.39f
+                WeaponId.SHOTGUN -> 0.22f
+                WeaponId.AKS_TACTICAL -> 0.25f
+                WeaponId.AWP -> 0.25f
+                WeaponId.P90, WeaponId.MP5 -> 0.28f
+                else -> 0.265f
+            } - recoilAmt * 0.036f
+
+            Mat4.translate(wepLocal, baseX + swayX, baseY, baseZ)
+
+            val slidePitch = if (sliding) 0.42f else 0f // Keeps barrel roughly level forward during slide lean
+            val slideCant = if (sliding) -0.32f else 0f
+            val crouchPitch = if (!sliding) -bot.crouchAmount * 0.16f else 0f
+            val recoilPitch = -recoilAmt * 0.13f
+            val reloadPitch = if (reloading) -0.26f else 0f
+            val reloadYaw = if (reloading) -0.28f else 0f
+            val reloadRoll = if (reloading) -0.48f else 0f
+
+            Mat4.applyEulerXYZ(
+                wepLocal,
+                slidePitch + crouchPitch + recoilPitch + reloadPitch,
+                reloadYaw,
+                slideCant + reloadRoll,
+                dc.tmpMat,
+                dc.scratch
+            )
+            Mat4.rotateY(wepLocal, PI.toFloat(), dc.tmpMat, dc.scratch)
+
+            val mount = WeaponMounts.WEAPON_MOUNTS.getValue(bot.weapon)
+            OperatorRenderer.transformPoint(
+                wepLocal,
+                mount.rightGripPos.x, mount.rightGripPos.y, mount.rightGripPos.z,
+                botRightHandIk
+            )
+            if (reloading) {
+                // Animate left hand between chest mag pouch and weapon mag well
+                val cycle = sin(bot.reloadTimer * 5.2f) * 0.5f + 0.5f
+                OperatorRenderer.transformPoint(
+                    wepLocal,
+                    mount.magRestPos.x, mount.magRestPos.y - 0.03f, mount.magRestPos.z,
+                    botLeftHandIk
+                )
+                val pouchX = 0.04f
+                val pouchY = 0.19f
+                val pouchZ = 0.21f
+                botLeftHandIk[0] = botLeftHandIk[0] * cycle + pouchX * (1f - cycle)
+                botLeftHandIk[1] = botLeftHandIk[1] * cycle + pouchY * (1f - cycle)
+                botLeftHandIk[2] = botLeftHandIk[2] * cycle + pouchZ * (1f - cycle)
+            } else {
+                OperatorRenderer.transformPoint(
+                    wepLocal,
+                    mount.leftHandRestPos.x, mount.leftHandRestPos.y, mount.leftHandRestPos.z,
+                    botLeftHandIk
+                )
+            }
+            useRightIk = true
+            useLeftIk = true
+        }
+
+        val pose = OperatorRenderer.buildCombatBotPose(
+            alive = bot.alive,
+            sliding = sliding,
+            walkPhase = bot.walkPhase,
+            walkWeight = bot.walkWeight,
+            crouchAmount = bot.crouchAmount,
+            holdingMelee = bot.holdingMelee,
+            meleeSwingTimer = bot.meleeSwingTimer,
+            recoilAmt = recoilAmt,
+            rightHandTarget = if (useRightIk) botRightHandIk else null,
+            leftHandTarget = if (useLeftIk) botLeftHandIk else null
+        )
+        val upperRoot = botUpperRoot
+        OperatorRenderer.drawOperator(
+            bodyRoot = bodyRoot,
+            outUpperRoot = upperRoot,
+            style = style,
+            pose = pose,
+            prims = prims,
+            tex = tex,
+            pbr = pbr,
+            shadowProg = shadowProg,
+            dc = dc,
+            shadowPass = shadowPass,
+            freezeAmt = freezeAmt
+        )
+
+        // Draw held weapon/melee at the exact upperRoot * wepLocal matrix that the IK hands gripped
+        val wepRoot = botWepRoot
+        Mat4.multiply(wepRoot, upperRoot, wepLocal, dc.scratch)
         if (bot.holdingMelee) {
-            Mat4.translate(wepRoot, -0.18f, 0.3f, 0.32f)
-            Mat4.applyEulerXYZ(wepRoot, 1.25f - swingAmt, 0.15f, -0.25f, dc.tmpMat, dc.scratch)
-            Mat4.rotateY(wepRoot, PI.toFloat(), dc.tmpMat, dc.scratch)
             val mGlb = glbMelees[bot.meleeId]?.takeIf { it.isLoaded }
             if (mGlb != null) {
-                if (bot.meleeId == MeleeId.KATANA) {
-                    Mat4.scale(wepRoot, 0.85f, 0.85f, 0.85f)
-                }
                 mGlb.draw(
                     wepRoot, selectedSkin, pbr, dc,
                     crystalFreezeAmt = freezeAmt, shadowPass = shadowPass, shadowProg = shadowProg
@@ -223,8 +308,6 @@ internal object WorldEntitiesRenderer {
                 )
             }
         } else {
-            Mat4.translate(wepRoot, -0.06f, 0.34f, 0.38f)
-            Mat4.rotateY(wepRoot, PI.toFloat(), dc.tmpMat, dc.scratch)
             val glb = glbWeapons[bot.weapon]?.takeIf { it.isLoaded }
             if (glb != null) {
                 glb.draw(

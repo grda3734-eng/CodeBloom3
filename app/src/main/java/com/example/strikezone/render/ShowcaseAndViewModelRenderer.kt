@@ -95,89 +95,114 @@ internal object ShowcaseAndViewModelRenderer {
             return
         }
 
-        // Main Lobby: Ghost Tactical Operator standing on hexagonal/circular stage
+        // Main Lobby: High-detail Ghost Tactical Operator standing on turntable stage
         val stageX = 0.02f
         val stageY = -1.16f
         val stageZ = -3.35f
         drawTurntableDisc(stageX, stageY, stageZ, 1.08f, prims, tex, pbr, dc)
 
         val bodyRoot = FloatArray(16)
-        Mat4.makeTranslation(bodyRoot, stageX, stageY + 0.06f, stageZ)
+        Mat4.makeTranslation(bodyRoot, stageX, stageY + 0.04f, stageZ)
         Mat4.rotateY(bodyRoot, GameEngine.lobbyAnchorYaw, dc.tmpMat, dc.scratch)
-        val breathe = sin(timeSec * 1.9f) * 0.008f
 
-        fun drawOpPart(
-            shape: PrimitiveShape,
-            parent: FloatArray,
-            sx: Float, sy: Float, sz: Float,
-            px: Float, py: Float, pz: Float,
-            rx: Float, ry: Float, rz: Float,
-            surface: SurfaceTextures,
-            tr: Float = 1f, tg: Float = 1f, tb: Float = 1f,
-            met: Float = 0.1f, rough: Float = 0.8f
-        ) {
-            Mat4.copy(dc.model, parent)
-            Mat4.translate(dc.model, px, py, pz)
-            Mat4.applyEulerXYZ(dc.model, rx, ry, rz, dc.tmpMat, dc.scratch)
-            Mat4.scale(dc.model, sx, sy, sz)
-            Mat4.computeNormalMatrix3x3(dc.normalMat3, dc.model)
-            pbr.setObject(
-                dc.model, dc.normalMat3, surface.albedoTexId, surface.pbrTexId,
-                tintR = tr, tintG = tg, tintB = tb, metalness = met, roughness = rough, bumpScale = 0.25f
+        val heroStyle = OperatorVisualStyle(
+            suitTex = tex.urbanCamo,
+            vestTex = tex.molleVestBlue,
+            headTex = tex.ghostMask,
+            helmetR = 0.44f, helmetG = 0.50f, helmetB = 0.58f,
+            accentR = 0.94f, accentG = 0.72f, accentB = 0.24f,
+            hasNvg = true,
+            vestTintR = 0.86f, vestTintG = 0.90f, vestTintB = 0.96f
+        )
+        // Build weapon local transform in upperRoot space FIRST so 2-bone IK grips the selected weapon cleanly
+        val wepLocal = FloatArray(16)
+        Mat4.identity(wepLocal)
+        val rightHandIk = FloatArray(3)
+        val leftHandIk = FloatArray(3)
+
+        if (showMelee) {
+            val mId = GameEngine.selectedMelee
+            val isKatana = mId == MeleeId.KATANA
+            val meleeScale = if (isKatana) 0.85f else 1f
+            if (isKatana) {
+                Mat4.translate(wepLocal, -0.06f, 0.25f, 0.30f)
+                Mat4.applyEulerXYZ(wepLocal, -0.62f, 0.36f, -0.42f, dc.tmpMat, dc.scratch)
+            } else {
+                Mat4.translate(wepLocal, -0.22f, 0.24f, 0.31f)
+                Mat4.applyEulerXYZ(wepLocal, -0.74f, 0.22f, -0.26f, dc.tmpMat, dc.scratch)
+            }
+            Mat4.rotateY(wepLocal, PI.toFloat(), dc.tmpMat, dc.scratch)
+            if (meleeScale != 1f) {
+                Mat4.scale(wepLocal, meleeScale, meleeScale, meleeScale)
+            }
+            val mount = WeaponMounts.MELEE_MOUNTS.getValue(mId)
+            OperatorRenderer.transformPoint(
+                wepLocal, mount.rightGripPos.x, mount.rightGripPos.y, mount.rightGripPos.z, rightHandIk
             )
-            prims.get(shape).draw()
+            if (isKatana) {
+                OperatorRenderer.transformPoint(
+                    wepLocal, mount.leftHandRestPos.x, mount.leftHandRestPos.y, mount.leftHandRestPos.z, leftHandIk
+                )
+            } else {
+                // Relaxed confident left hand resting near chest rig belt
+                leftHandIk[0] = 0.22f
+                leftHandIk[1] = 0.14f
+                leftHandIk[2] = 0.20f
+            }
+        } else {
+            val wId = GameEngine.selectedWeapon
+            val isPistol = wId == WeaponId.DEAGLE
+            if (isPistol) {
+                // Tactical high-ready pistol angle across upper chest
+                Mat4.translate(wepLocal, -0.06f, 0.31f, 0.35f)
+                Mat4.applyEulerXYZ(wepLocal, -0.22f, -2.55f, 0.08f, dc.tmpMat, dc.scratch)
+            } else {
+                // Low-ready rifle held across front chest angled slightly forward-left so it never clips vest
+                val xOff = if (wId == WeaponId.SHOTGUN) 0.02f else -0.01f
+                Mat4.translate(wepLocal, xOff, 0.255f, 0.305f)
+                Mat4.applyEulerXYZ(wepLocal, 0.14f, -1.82f, -0.10f, dc.tmpMat, dc.scratch)
+            }
+            val mount = WeaponMounts.WEAPON_MOUNTS.getValue(wId)
+            OperatorRenderer.transformPoint(
+                wepLocal, mount.rightGripPos.x, mount.rightGripPos.y, mount.rightGripPos.z, rightHandIk
+            )
+            OperatorRenderer.transformPoint(
+                wepLocal, mount.leftHandRestPos.x, mount.leftHandRestPos.y, mount.leftHandRestPos.z, leftHandIk
+            )
         }
 
-        // Combat legs & boots
-        for (side in -1..1 step 2) {
-            val xOff = side * 0.135f
-            val legAngle = side * 0.06f
-            drawOpPart(PrimitiveShape.TAPERED_LIMB, bodyRoot, 0.17f, 0.48f, 0.18f, xOff, 0.66f, 0f, 0f, 0f, legAngle, tex.urbanCamo)
-            drawOpPart(PrimitiveShape.CHAMFER_CUBE, bodyRoot, 0.12f, 0.12f, 0.12f, xOff, 0.46f, 0.045f, 0f, 0f, 0f, tex.polymer)
-            drawOpPart(PrimitiveShape.TAPERED_LIMB, bodyRoot, 0.145f, 0.42f, 0.155f, xOff * 1.06f, 0.25f, 0f, 0f, 0f, 0f, tex.urbanCamo)
-            drawOpPart(PrimitiveShape.CHAMFER_CUBE, bodyRoot, 0.13f, 0.13f, 0.26f, xOff * 1.06f, 0.065f, 0.045f, 0f, 0f, 0f, tex.boot)
-        }
-
-        // Upper body + Plate Carrier + Pouches
+        val heroPose = OperatorRenderer.buildLobbyHeroPose(
+            timeSec = timeSec,
+            holdingMelee = showMelee,
+            rightHandTarget = rightHandIk,
+            leftHandTarget = leftHandIk
+        )
         val upperRoot = FloatArray(16)
-        Mat4.copy(upperRoot, bodyRoot)
-        Mat4.translate(upperRoot, 0f, 0.96f + breathe, 0f)
-        drawOpPart(PrimitiveShape.ARMOR_PLATE, upperRoot, 0.46f, 0.58f, 0.29f, 0f, 0.25f, 0f, 0f, 0f, 0f, tex.urbanCamo)
-        drawOpPart(PrimitiveShape.ARMOR_PLATE, upperRoot, 0.51f, 0.46f, 0.34f, 0f, 0.27f, 0.012f, 0f, 0f, 0f, tex.molleVestBlue, 0.85f, 0.9f, 0.95f, 0.2f, 0.7f)
-        drawOpPart(PrimitiveShape.CHAMFER_CUBE, upperRoot, 0.34f, 0.38f, 0.17f, 0f, 0.26f, -0.21f, 0f, 0f, 0f, tex.molleVestBlue)
-        drawOpPart(PrimitiveShape.CHAMFER_CUBE, upperRoot, 0.14f, 0.12f, 0.09f, -0.12f, 0.14f, 0.18f, 0f, 0f, 0f, tex.polymer)
-        drawOpPart(PrimitiveShape.CHAMFER_CUBE, upperRoot, 0.14f, 0.12f, 0.09f, 0.12f, 0.14f, 0.18f, 0f, 0f, 0f, tex.polymer)
-
-        // Ghost Skull Balaclava + Helmet + Gold Accent Trim + Visor
-        drawOpPart(PrimitiveShape.TAC_HEAD, upperRoot, 0.27f, 0.29f, 0.28f, 0f, 0.72f, 0.01f, 0f, 0f, 0f, tex.ghostMask)
-        drawOpPart(PrimitiveShape.TAC_HELMET, upperRoot, 0.32f, 0.25f, 0.33f, 0f, 0.78f, 0f, 0f, 0f, 0f, tex.polymer, 0.52f, 0.58f, 0.68f, 0.35f, 0.45f)
-        drawOpPart(PrimitiveShape.CHAMFER_CUBE, upperRoot, 0.21f, 0.058f, 0.065f, 0f, 0.78f, 0.15f, 0f, 0f, 0f, tex.visor, 1f, 1f, 1f, 0.7f, 0.16f)
-
-        // Arms & Equipped Weapon/Melee Showcase Pose
-        drawOpPart(PrimitiveShape.TAPERED_LIMB, upperRoot, 0.12f, 0.32f, 0.12f, -0.28f, 0.34f, 0.06f, 0.75f, 0f, -0.18f, tex.urbanCamo)
-        drawOpPart(PrimitiveShape.TAPERED_LIMB, upperRoot, 0.1f, 0.28f, 0.1f, -0.22f, 0.18f, 0.24f, 1.32f, 0.28f, 0f, tex.tacticalGlove)
-        drawOpPart(PrimitiveShape.TAPERED_LIMB, upperRoot, 0.12f, 0.32f, 0.12f, 0.28f, 0.34f, 0.08f, 0.85f, 0f, 0.22f, tex.urbanCamo)
-        drawOpPart(PrimitiveShape.TAPERED_LIMB, upperRoot, 0.1f, 0.28f, 0.1f, 0.12f, 0.2f, 0.3f, 1.38f, -0.45f, 0f, tex.tacticalGlove)
+        OperatorRenderer.drawOperator(
+            bodyRoot = bodyRoot,
+            outUpperRoot = upperRoot,
+            style = heroStyle,
+            pose = heroPose,
+            prims = prims,
+            tex = tex,
+            pbr = pbr,
+            shadowProg = null,
+            dc = dc,
+            shadowPass = false
+        )
 
         val wepRoot = FloatArray(16)
-        Mat4.copy(wepRoot, upperRoot)
+        Mat4.multiply(wepRoot, upperRoot, wepLocal, dc.scratch)
         if (showMelee) {
-            Mat4.translate(wepRoot, -0.24f, 0.14f, 0.36f)
-            Mat4.applyEulerXYZ(wepRoot, 1.15f, -0.2f, -0.35f, dc.tmpMat, dc.scratch)
             val mId = GameEngine.selectedMelee
             val mGlb = glbMelees[mId]?.takeIf { it.isLoaded }
             if (mGlb != null) {
-                if (mId == MeleeId.KATANA) {
-                    Mat4.scale(wepRoot, 0.85f, 0.85f, 0.85f)
-                }
                 mGlb.draw(wepRoot, skin, pbr, dc)
             } else {
                 val mParts = WeaponBlueprintFactory.meleeParts[mId].orEmpty()
                 RendererDrawHelpers.drawModelParts(mParts, wepRoot, skin, prims, tex, pbr, dc)
             }
         } else {
-            Mat4.translate(wepRoot, -0.02f, 0.22f, 0.36f)
-            Mat4.applyEulerXYZ(wepRoot, 0.22f, -1.18f, -0.12f, dc.tmpMat, dc.scratch)
             val wId = GameEngine.selectedWeapon
             val glb = glbWeapons[wId]?.takeIf { it.isLoaded }
             if (glb != null) {
