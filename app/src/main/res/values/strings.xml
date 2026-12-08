@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StrikeZone Ops</string>
+    <string name="subtitle_tactical_ops">TACTICAL FPS</string>
+    <string name="lobby_brand_tag">STRIKEZONE OPS // MOBILE EDITION</string>
+    <string name="lobby_subtitle">3D TACTICAL COMBAT SIMULATOR</string>
+    <string name="deploy_match">DEPLOY</string>
+    <string name="loadout_title">LOADOUT</string>
+    <string name="loadout_subtitle">WEAPONS &amp; SKINS</string>
+    <string name="map_title">MAP</string>
+    <string name="mode_title">MODE</string>
+    <string name="settings_title">SETTINGS</string>
+    <string name="settings_tab">SETTINGS</string>
+    <string name="about_tab">ABOUT</string>
+    <string name="pause_title">PAUSED</string>
+    <string name="resume_match">RESUME</string>
+    <string name="return_lobby">RETURN TO LOBBY</string>
+    <string name="play_again">PLAY AGAIN</string>
+    <string name="scoreboard_title">SCOREBOARD</string>
+    <string name="hud_editor_title">CUSTOM HUD LAYOUT</string>
+    <string name="hud_editor_save">SAVE LAYOUT</string>
+    <string name="hud_editor_reset">RESET</string>
+    <string name="hud_editor_cancel">CANCEL</string>
+    <string name="loading_credit">CREATED BY REZA ZENDEDEL</string>
+    <string name="initializing_combat">INITIALIZING COMBAT ENGINE…</string>
+    <string name="cd_mute_toggle">Toggle audio mute</string>
+    <string name="cd_settings">Open settings</string>
+    <string name="cd_pause">Pause match</string>
+    <string name="cd_scoreboard">Toggle scoreboard</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_close">Close dialog</string>
+    <string name="cd_fire">Fire or attack</string>
+    <string name="cd_ads">Aim down sights or heavy strike</string>
+    <string name="cd_jump">Jump</string>
+    <string name="cd_crouch">Crouch or slide</string>
+    <string name="cd_reload">Reload weapon</string>
+    <string name="cd_heal">Use medkit</string>
+    <string name="cd_interact">Interact or pick up item</string>
+</resources>
