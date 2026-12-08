@@ -36,7 +36,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerId
@@ -391,140 +393,189 @@ fun BottomWeaponAndHealthDock(
     }
     val weaponCfg = GameConstants.WEAPONS.getValue(snapshot.activeWeapon)
     val meleeCfg = GameConstants.MELEES.getValue(snapshot.activeMelee)
+    val crispShadow = remember {
+        Shadow(color = Color(0xCC000000), offset = Offset(0f, 1.5f), blurRadius = 3f)
+    }
 
     Column(
         modifier = modifier
-            .width(346.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xCC0A101B))
-            .border(1.dp, StrikeZonePalette.BorderSubtle, RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 7.dp)
+            .width(296.dp)
             .testTag("hud_weapon_dock"),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        // HP + Stamina + Ammo Readout Row
+        // Slim translucent status pill (HP + Stamina + active weapon/ammo readout)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0x5E070D16))
+                .border(0.75.dp, Color(0x24FFFFFF), RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.width(140.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            // Compact HP + Stamina bars
+            Column(
+                modifier = Modifier.width(126.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "HP ${snapshot.health.roundToInt()}",
                         fontFamily = OrbitronFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        color = hpColor
+                        fontSize = 9.sp,
+                        color = hpColor,
+                        style = TextStyle(shadow = crispShadow)
                     )
                     Text(
                         text = if (snapshot.isSliding) "SLIDE" else "STM ${(snapshot.stamina * 100f).roundToInt()}%",
                         fontFamily = RajdhaniFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        color = StrikeZonePalette.CyberCyan
+                        fontSize = 9.sp,
+                        color = StrikeZonePalette.CyberCyan,
+                        style = TextStyle(shadow = crispShadow)
                     )
                 }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(Color(0x28FFFFFF))
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color(0x30FFFFFF))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(hpRatio)
                             .fillMaxHeight()
+                            .clip(RoundedCornerShape(2.dp))
                             .background(hpColor)
                     )
                 }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color(0x1FFFFFFF))
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(Color(0x22FFFFFF))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(snapshot.stamina.coerceIn(0f, 1f))
                             .fillMaxHeight()
+                            .clip(RoundedCornerShape(1.dp))
                             .background(StrikeZonePalette.CyberCyan)
                     )
                 }
             }
 
-            Column(horizontalAlignment = Alignment.End) {
-                when {
-                    snapshot.isMedkitEquipped -> {
+            // Vertical hairline divider
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(18.dp)
+                    .background(Color(0x24FFFFFF))
+            )
+
+            // Compact inline active equipment readout
+            when {
+                snapshot.isMedkitEquipped -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         Text(
-                            text = if (snapshot.isHealing) "HEALING..." else "MEDKIT x${snapshot.medkitCount}",
+                            text = if (snapshot.isHealing) "HEALING" else "MED x${snapshot.medkitCount}",
                             fontFamily = OrbitronFont,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp,
-                            color = StrikeZonePalette.Emerald
+                            fontSize = 10.sp,
+                            color = StrikeZonePalette.Emerald,
+                            style = TextStyle(shadow = crispShadow)
                         )
                         Text(
-                            text = "RESTORES +65 HP",
+                            text = "+65 HP",
                             fontFamily = RajdhaniFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            color = StrikeZonePalette.TextMuted
+                            fontSize = 9.sp,
+                            color = StrikeZonePalette.TextMuted,
+                            style = TextStyle(shadow = crispShadow)
                         )
                     }
-                    snapshot.isMeleeEquipped -> {
+                }
+                snapshot.isMeleeEquipped -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         Text(
                             text = meleeCfg.name,
                             fontFamily = OrbitronFont,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp,
-                            color = StrikeZonePalette.PrimaryGold
+                            fontSize = 10.sp,
+                            color = StrikeZonePalette.PrimaryGold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(shadow = crispShadow)
                         )
                         Text(
-                            text = "${meleeCfg.damage.toInt()} DMG • ${snapshot.meleeReachMeters}m",
+                            text = "${meleeCfg.damage.toInt()}•${snapshot.meleeReachMeters}m",
                             fontFamily = RajdhaniFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            color = StrikeZonePalette.TextMuted
+                            fontSize = 9.sp,
+                            color = StrikeZonePalette.TextMuted,
+                            style = TextStyle(shadow = crispShadow)
                         )
                     }
-                    else -> {
-                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = if (snapshot.isReloading) "RELOAD" else "${snapshot.ammoInMag}",
-                                fontFamily = OrbitronFont,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = if (snapshot.isReloading) 12.sp else 16.sp,
-                                color = if (snapshot.ammoInMag <= 5) StrikeZonePalette.AlertRed else StrikeZonePalette.TextPrimary
-                            )
-                            Text(
-                                text = "/ ${snapshot.ammoReserve}",
-                                fontFamily = RajdhaniFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = StrikeZonePalette.TextMuted
-                            )
-                        }
+                }
+                else -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
                             text = weaponCfg.name,
                             fontFamily = RajdhaniFont,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp,
-                            color = if (weaponCfg.isMythic) StrikeZonePalette.MythicCyan else StrikeZonePalette.PrimaryGold
+                            color = if (weaponCfg.isMythic) StrikeZonePalette.MythicCyan else StrikeZonePalette.PrimaryGold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(shadow = crispShadow)
                         )
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = if (snapshot.isReloading) "RLD" else "${snapshot.ammoInMag}",
+                                fontFamily = OrbitronFont,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = if (snapshot.isReloading) 10.sp else 13.sp,
+                                color = if (snapshot.ammoInMag <= 5) StrikeZonePalette.AlertRed else StrikeZonePalette.TextPrimary,
+                                style = TextStyle(shadow = crispShadow)
+                            )
+                            Text(
+                                text = "/${snapshot.ammoReserve}",
+                                fontFamily = RajdhaniFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                color = StrikeZonePalette.TextMuted,
+                                style = TextStyle(shadow = crispShadow)
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // Slots 1 - 4 Row (each >= 48dp height touch target or wide pill)
+        // Floating translucent slot chips (full 48dp accessible touch height, sleek 30dp visual height)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             val knivesOnly = snapshot.gameMode == GameMode.KNIVES
             SlotDockChip(
@@ -537,8 +588,8 @@ fun BottomWeaponAndHealthDock(
             ) {
                 WeaponSilhouetteIcon(
                     weaponId = snapshot.loadoutWeapons.first,
-                    modifier = Modifier.size(width = 38.dp, height = 18.dp),
-                    tint = if (snapshot.activeSlot == 0) StrikeZonePalette.PrimaryGold else StrikeZonePalette.TextMuted
+                    modifier = Modifier.size(width = 34.dp, height = 15.dp),
+                    tint = if (snapshot.activeSlot == 0) StrikeZonePalette.PrimaryGold else Color(0xCCCBD5E1)
                 )
             }
             SlotDockChip(
@@ -551,8 +602,8 @@ fun BottomWeaponAndHealthDock(
             ) {
                 WeaponSilhouetteIcon(
                     weaponId = snapshot.loadoutWeapons.second,
-                    modifier = Modifier.size(width = 38.dp, height = 18.dp),
-                    tint = if (snapshot.activeSlot == 1) StrikeZonePalette.PrimaryGold else StrikeZonePalette.TextMuted
+                    modifier = Modifier.size(width = 34.dp, height = 15.dp),
+                    tint = if (snapshot.activeSlot == 1) StrikeZonePalette.PrimaryGold else Color(0xCCCBD5E1)
                 )
             }
             SlotDockChip(
@@ -565,8 +616,8 @@ fun BottomWeaponAndHealthDock(
             ) {
                 MeleeSilhouetteIcon(
                     meleeId = snapshot.activeMelee,
-                    modifier = Modifier.size(width = 36.dp, height = 18.dp),
-                    tint = if (snapshot.activeSlot == 2) StrikeZonePalette.PrimaryGold else StrikeZonePalette.TextMuted
+                    modifier = Modifier.size(width = 32.dp, height = 15.dp),
+                    tint = if (snapshot.activeSlot == 2) StrikeZonePalette.PrimaryGold else Color(0xCCCBD5E1)
                 )
             }
             SlotDockChip(
@@ -574,11 +625,11 @@ fun BottomWeaponAndHealthDock(
                 active = snapshot.activeSlot == 3,
                 enabled = snapshot.medkitCount > 0,
                 testTag = "hud_slot_3",
-                modifier = Modifier.weight(0.85f),
+                modifier = Modifier.weight(0.82f),
                 onClick = { onSelectSlot(3) }
             ) {
                 MedkitSilhouetteIcon(
-                    modifier = Modifier.size(width = 24.dp, height = 18.dp)
+                    modifier = Modifier.size(width = 20.dp, height = 15.dp)
                 )
             }
         }
@@ -595,41 +646,64 @@ private fun SlotDockChip(
     onClick: () -> Unit,
     iconContent: @Composable () -> Unit
 ) {
-    Row(
+    // 48dp minimum touch target height while visually occupying only a sleek 30dp floating chip
+    Box(
         modifier = modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(7.dp))
-            .background(
-                when {
-                    active -> Color(0x44F5B82E)
-                    enabled -> Color(0x88131C2B)
-                    else -> Color(0x440B0F17)
-                }
-            )
-            .border(
-                1.dp,
-                when {
-                    active -> StrikeZonePalette.PrimaryGold
-                    enabled -> StrikeZonePalette.BorderSubtle
-                    else -> Color(0x18FFFFFF)
-                },
-                RoundedCornerShape(7.dp)
-            )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 5.dp)
             .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+        contentAlignment = Alignment.TopCenter
     ) {
-        Text(
-            text = label,
-            fontFamily = OrbitronFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = 9.sp,
-            color = if (active) StrikeZonePalette.PrimaryGold else StrikeZonePalette.TextMuted
-        )
-        Spacer(modifier = Modifier.width(3.dp))
-        iconContent()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(
+                    when {
+                        active -> Color(0x36F5B82E)
+                        enabled -> Color(0x4709101C)
+                        else -> Color(0x24070B12)
+                    }
+                )
+                .border(
+                    width = if (active) 1.dp else 0.75.dp,
+                    color = when {
+                        active -> StrikeZonePalette.PrimaryGold.copy(alpha = 0.78f)
+                        enabled -> Color(0x26FFFFFF)
+                        else -> Color(0x14FFFFFF)
+                    },
+                    shape = RoundedCornerShape(7.dp)
+                )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = label,
+                    fontFamily = OrbitronFont,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 8.sp,
+                    color = if (active) StrikeZonePalette.PrimaryGold else Color(0xB8CBD5E1)
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+                iconContent()
+            }
+            if (active) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(0.58f)
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
+                        .background(StrikeZonePalette.PrimaryGold)
+                )
+            }
+        }
     }
 }
 

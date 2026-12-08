@@ -174,40 +174,40 @@ object WeaponMounts {
 
     val MELEE_MOUNTS: Map<MeleeId, WeaponMountSpec> = mapOf(
         MeleeId.KNIFE to WeaponMountSpec(
-            hipOffset = Vec3(0.2f, -0.155f, -0.42f),
-            adsOffset = Vec3(0.2f, -0.155f, -0.42f),
+            hipOffset = Vec3(0.21f, -0.185f, -0.39f),
+            adsOffset = Vec3(0.21f, -0.185f, -0.39f),
             muzzleLocal = Vec3(0f, 0f, -0.35f),
             ejectLocal = Vec3(),
             magRestPos = Vec3(),
             chargingRestZ = 0f,
             chargingHandOffset = Vec3(),
-            leftHandRestPos = Vec3(-0.24f, -0.075f, -0.10f),
-            rightGripPos = Vec3(0.012f, -0.018f, 0.008f),
-            idleRot = Vec3(0.24f, 0.36f, 0.38f)
+            leftHandRestPos = Vec3(-0.22f, -0.09f, -0.08f),
+            rightGripPos = Vec3(0.010f, -0.012f, 0.012f),
+            idleRot = Vec3(0.36f, 0.30f, 0.24f)
         ),
         MeleeId.WRENCH to WeaponMountSpec(
-            hipOffset = Vec3(0.23f, -0.175f, -0.44f),
-            adsOffset = Vec3(0.23f, -0.175f, -0.44f),
+            hipOffset = Vec3(0.245f, -0.195f, -0.40f),
+            adsOffset = Vec3(0.245f, -0.195f, -0.40f),
             muzzleLocal = Vec3(0f, 0f, -0.35f),
             ejectLocal = Vec3(),
             magRestPos = Vec3(),
             chargingRestZ = 0f,
             chargingHandOffset = Vec3(),
-            leftHandRestPos = Vec3(-0.25f, -0.09f, -0.12f),
-            rightGripPos = Vec3(0.012f, -0.014f, 0.006f),
-            idleRot = Vec3(0.88f, -0.14f, 0.16f)
+            leftHandRestPos = Vec3(-0.24f, -0.10f, -0.09f),
+            rightGripPos = Vec3(0.010f, -0.010f, 0.010f),
+            idleRot = Vec3(0.54f, 0.18f, 0.12f)
         ),
         MeleeId.KATANA to WeaponMountSpec(
-            hipOffset = Vec3(0.19f, -0.17f, -0.45f),
-            adsOffset = Vec3(0.19f, -0.17f, -0.45f),
+            hipOffset = Vec3(0.185f, -0.195f, -0.42f),
+            adsOffset = Vec3(0.185f, -0.195f, -0.42f),
             muzzleLocal = Vec3(0f, 0f, -0.35f),
             ejectLocal = Vec3(),
             magRestPos = Vec3(),
             chargingRestZ = 0f,
             chargingHandOffset = Vec3(),
-            leftHandRestPos = Vec3(-0.012f, -0.006f, 0.100f),
-            rightGripPos = Vec3(0.012f, -0.004f, -0.015f),
-            idleRot = Vec3(0.56f, 0.48f, -0.44f)
+            leftHandRestPos = Vec3(-0.010f, -0.004f, 0.092f),
+            rightGripPos = Vec3(0.010f, -0.002f, -0.018f),
+            idleRot = Vec3(0.66f, 0.36f, -0.22f)
         )
     )
 }

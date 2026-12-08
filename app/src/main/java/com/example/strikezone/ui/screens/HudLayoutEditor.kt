@@ -86,7 +86,7 @@ fun HudLayoutEditor(
                 val (boxW, boxH) = when (controlId) {
                     HudControlId.STICK -> 118.dp to 118.dp
                     HudControlId.FIRE -> 84.dp to 84.dp
-                    HudControlId.SLOTS -> 310.dp to 82.dp
+                    HudControlId.SLOTS -> 296.dp to 60.dp
                     HudControlId.INTERACT -> 154.dp to 48.dp
                     else -> 58.dp to 58.dp
                 }

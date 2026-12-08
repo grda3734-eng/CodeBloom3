@@ -336,18 +336,25 @@ internal object ShowcaseAndViewModelRenderer {
                     gripStyle = rightGripStyle,
                     prims = prims, tex = tex, pbr = pbr, dc = dc, parent = wepRoot
                 )
-                val leftGripStyle = if (vm.meleeId == MeleeId.KATANA) {
-                    HandGripStyle.MELEE_KATANA_LEFT
+                if (vm.meleeId == MeleeId.KATANA) {
+                    FirstPersonHandRenderer.drawArticulatedArm(
+                        shoulderX = leftSh[0], shoulderY = leftSh[1], shoulderZ = leftSh[2],
+                        handX = vm.leftHandX, handY = vm.leftHandY, handZ = vm.leftHandZ,
+                        isLeft = true, hasWatch = true,
+                        gripStyle = HandGripStyle.MELEE_KATANA_LEFT,
+                        prims = prims, tex = tex, pbr = pbr, dc = dc, parent = wepRoot
+                    )
                 } else {
-                    HandGripStyle.MELEE_GUARD_LEFT
+                    // Render 1-handed melee left guard hand in camera space so it counter-balances naturally
+                    // instead of rigidly orbiting with the swinging knife or wrench.
+                    FirstPersonHandRenderer.drawArticulatedArm(
+                        shoulderX = -0.25f, shoulderY = -0.26f, shoulderZ = 0.08f,
+                        handX = vm.leftHandX, handY = vm.leftHandY, handZ = vm.leftHandZ,
+                        isLeft = true, hasWatch = true,
+                        gripStyle = HandGripStyle.MELEE_GUARD_LEFT,
+                        prims = prims, tex = tex, pbr = pbr, dc = dc, parent = overlayIdentity
+                    )
                 }
-                FirstPersonHandRenderer.drawArticulatedArm(
-                    shoulderX = leftSh[0], shoulderY = leftSh[1], shoulderZ = leftSh[2],
-                    handX = vm.leftHandX, handY = vm.leftHandY, handZ = vm.leftHandZ,
-                    isLeft = true, hasWatch = true,
-                    gripStyle = leftGripStyle,
-                    prims = prims, tex = tex, pbr = pbr, dc = dc, parent = wepRoot
-                )
             }
             else -> {
                 val mount = WeaponMounts.WEAPON_MOUNTS.getValue(vm.weaponId)

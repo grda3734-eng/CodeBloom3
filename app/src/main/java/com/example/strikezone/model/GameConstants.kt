@@ -34,7 +34,7 @@ object GameConstants {
         HudControlId.RELOAD to HudControlPlacement(69f, 81f, 1f),
         HudControlId.HEAL to HudControlPlacement(50f, 65f, 1f),
         HudControlId.INTERACT to HudControlPlacement(50f, 54f, 1f),
-        HudControlId.SLOTS to HudControlPlacement(50f, 89f, 1f)
+        HudControlId.SLOTS to HudControlPlacement(50f, 93.5f, 1f)
     )
 
     val HUD_CONTROL_LABELS: Map<HudControlId, String> = mapOf(

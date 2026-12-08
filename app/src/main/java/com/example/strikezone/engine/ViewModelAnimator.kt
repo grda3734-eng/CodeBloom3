@@ -13,6 +13,24 @@ import kotlin.math.sin
 
 internal object ViewModelAnimator {
     private val piF = PI.toFloat()
+    private var prevMeleeTimer = 0f
+    private var meleeComboParity = 0
+
+    private fun easeOutCubic(t: Float): Float {
+        val c = Math3D.clamp(t, 0f, 1f)
+        val inv = 1f - c
+        return 1f - inv * inv * inv
+    }
+
+    private fun easeInOutSine(t: Float): Float {
+        val c = Math3D.clamp(t, 0f, 1f)
+        return 0.5f - 0.5f * cos(c * piF)
+    }
+
+    private fun easeInQuad(t: Float): Float {
+        val c = Math3D.clamp(t, 0f, 1f)
+        return c * c
+    }
 
     fun compute(
         prev: ViewModelAnimState,
@@ -82,105 +100,318 @@ internal object ViewModelAnimator {
         }
 
         if (activeSlot == 2) {
+            // Detect a fresh melee swing to alternate light attack combo direction naturally
+            if (meleeAttackTimer > prevMeleeTimer + 0.02f && !meleeAttackHeavy) {
+                meleeComboParity = (meleeComboParity + 1) and 1
+            }
+            prevMeleeTimer = meleeAttackTimer
+
             val mount = WeaponMounts.MELEE_MOUNTS.getValue(selectedMelee)
             val wAmp = walkWeight
-            val swayX = cos(walkBobTime) * (0.02f + sprintBlend * 0.024f) * wAmp
-            val swayY = abs(sin(walkBobTime)) * (0.024f + sprintBlend * 0.026f) * wAmp
-            val breathY = sin(idleBreathTime * 1.9f) * 0.0028f
+            val swayX = cos(walkBobTime) * (0.018f + sprintBlend * 0.026f) * wAmp
+            val swayY = abs(sin(walkBobTime)) * (0.021f + sprintBlend * 0.028f) * wAmp
+            // Subtle figure-8 idle breathing so the weapon feels alive in the operator's hands
+            val breathX = sin(idleBreathTime * 0.95f) * 0.0022f
+            val breathY = sin(idleBreathTime * 1.9f) * 0.0032f
+            val breathRoll = cos(idleBreathTime * 0.95f) * 0.012f
 
-            var px = mount.hipOffset.x + swayX - 0.04f * sprintBlend
-            var py = mount.hipOffset.y - (swayY + breathY + 0.02f * sprintBlend - landingDip * 0.28f)
-            var pz = mount.hipOffset.z + 0.02f * sprintBlend
+            // Weapon-specific athletic sprint tuck offsets
+            val sprintOffX = when (selectedMelee) {
+                MeleeId.KATANA -> 0.025f
+                MeleeId.KNIFE -> -0.055f
+                MeleeId.WRENCH -> -0.025f
+            } * sprintBlend
+            val sprintOffY = when (selectedMelee) {
+                MeleeId.KATANA -> -0.045f
+                MeleeId.KNIFE -> -0.028f
+                MeleeId.WRENCH -> -0.036f
+            } * sprintBlend
+            val sprintOffZ = when (selectedMelee) {
+                MeleeId.KATANA -> 0.03f
+                else -> 0.02f
+            } * sprintBlend
 
-            val slideCant = if (slideTimer > 0f) 0.32f else 0f
-            val walkRoll = sin(walkBobTime) * 0.044f * wAmp
-            val walkPitch = cos(walkBobTime * 2f) * 0.026f * wAmp
+            val sprintRotX = when (selectedMelee) {
+                MeleeId.KATANA -> -0.18f
+                MeleeId.KNIFE -> 0.14f
+                MeleeId.WRENCH -> -0.10f
+            } * sprintBlend
+            val sprintRotY = when (selectedMelee) {
+                MeleeId.KATANA -> -0.28f
+                MeleeId.KNIFE -> 0.36f
+                MeleeId.WRENCH -> 0.24f
+            } * sprintBlend
+            val sprintRotZ = when (selectedMelee) {
+                MeleeId.KATANA -> -0.22f
+                MeleeId.KNIFE -> -0.18f
+                MeleeId.WRENCH -> -0.12f
+            } * sprintBlend
+
+            var px = mount.hipOffset.x + swayX + breathX + sprintOffX
+            var py = mount.hipOffset.y - (swayY + breathY - landingDip * 0.28f) + sprintOffY
+            var pz = mount.hipOffset.z + sprintOffZ
+
+            val slideCant = if (slideTimer > 0f) 0.28f else 0f
+            val walkRoll = sin(walkBobTime) * 0.038f * wAmp
+            val walkPitch = cos(walkBobTime * 2f) * 0.022f * wAmp
 
             var extraRotX = 0f
             var extraRotY = 0f
             var extraRotZ = 0f
+            var guardRecoil = 0f
+            var guardDrop = 0f
 
             if (isSwapping) {
                 val sp = Math3D.clamp(1f - swapTimer / swapDuration, 0f, 1f)
-                if (sp < 0.34f) {
-                    val down = sp / 0.34f
-                    val easeDown = down * down
-                    py -= 0.34f * easeDown
-                    extraRotX = -0.62f * easeDown
-                    extraRotZ = 0.28f * easeDown
+                if (sp < 0.30f) {
+                    val easeDown = easeInQuad(sp / 0.30f)
+                    py -= 0.30f * easeDown
+                    extraRotX = -0.58f * easeDown
+                    extraRotZ = 0.24f * easeDown
+                    guardDrop = 0.24f * easeDown
                 } else {
-                    val up = (sp - 0.34f) / 0.66f
-                    val easeLift = 1f - (1f - min(1f, up / 0.48f)).pow(3)
-                    py -= 0.34f * (1f - easeLift)
-                    extraRotX = -0.48f * (1f - easeLift) + sin(up * piF) * 0.14f
-                    extraRotZ = 0.35f * sin(up * piF)
+                    val up = (sp - 0.30f) / 0.70f
+                    val lift = easeOutCubic(min(1f, up / 0.62f))
+                    val settle = sin(Math3D.clamp((up - 0.45f) / 0.55f, 0f, 1f) * piF) * 0.09f
+                    py -= 0.30f * (1f - lift)
+                    extraRotX = -0.46f * (1f - lift) + settle
+                    extraRotY = -0.22f * (1f - lift)
+                    extraRotZ = (if (selectedMelee == MeleeId.KATANA) -0.32f else 0.30f) * sin(up * piF)
+                    guardDrop = 0.24f * (1f - lift)
                 }
             } else if (meleeAttackTimer > 0f) {
                 val swingP = Math3D.clamp(1f - meleeAttackTimer / max(0.01f, meleeAttackDuration), 0f, 1f)
-                val lunge = if (swingP < 0.3f) swingP / 0.3f else 1f - (swingP - 0.3f) / 0.7f
-                val easeStrike = when {
-                    swingP < 0.18f -> -sin((swingP / 0.18f) * piF * 0.5f) * 0.42f
-                    swingP < 0.4f -> Math3D.lerp(-0.42f, 1f, (swingP - 0.18f) / 0.22f)
-                    else -> 1f - (swingP - 0.4f) / 0.6f
-                }
+                val backhand = meleeComboParity == 1
 
                 when (selectedMelee) {
                     MeleeId.KNIFE -> {
                         if (meleeAttackHeavy) {
-                            pz -= 0.22f * lunge
-                            px -= 0.08f * max(0f, easeStrike)
-                            py += 0.06f * max(0f, -easeStrike) - 0.06f * max(0f, easeStrike)
-                            extraRotX = -0.95f * easeStrike
-                            extraRotY = 0.28f * easeStrike
-                            extraRotZ = 0.45f * easeStrike
+                            // Heavy Tactical Lunge Stab: coiled pullback -> explosive forward thrust -> hit-stop -> pull-out
+                            val chamber = when {
+                                swingP < 0.22f -> easeInOutSine(swingP / 0.22f)
+                                swingP < 0.38f -> 1f - easeOutCubic((swingP - 0.22f) / 0.16f)
+                                else -> 0f
+                            }
+                            val thrust = when {
+                                swingP < 0.20f -> 0f
+                                swingP < 0.40f -> easeOutCubic((swingP - 0.20f) / 0.20f)
+                                swingP < 0.54f -> 1f // crisp impact hold
+                                else -> 1f - easeInOutSine((swingP - 0.54f) / 0.46f)
+                            }
+                            val twist = if (swingP in 0.42f..0.72f) {
+                                sin(((swingP - 0.42f) / 0.30f) * piF) * 0.22f
+                            } else 0f
+
+                            px += 0.055f * chamber - 0.105f * thrust
+                            py += 0.032f * chamber - 0.025f * thrust
+                            pz += 0.075f * chamber - 0.26f * thrust
+                            extraRotX = 0.18f * chamber - 0.34f * thrust
+                            extraRotY = -0.26f * chamber - 0.14f * thrust
+                            extraRotZ = -0.28f * chamber + 0.62f * thrust + twist
+                            guardRecoil = thrust * 0.9f
+                        } else if (!backhand) {
+                            // Light Hit 0: Fast Forehand Diagonal Snap-Slash (high-right -> low-left)
+                            val wind = when {
+                                swingP < 0.16f -> easeInOutSine(swingP / 0.16f)
+                                swingP < 0.32f -> 1f - easeOutCubic((swingP - 0.16f) / 0.16f)
+                                else -> 0f
+                            }
+                            val slash = when {
+                                swingP < 0.14f -> 0f
+                                swingP < 0.36f -> easeOutCubic((swingP - 0.14f) / 0.22f)
+                                swingP < 0.48f -> 1f
+                                else -> 1f - easeInOutSine((swingP - 0.48f) / 0.52f)
+                            }
+                            val arcFwd = sin(Math3D.clamp((swingP - 0.12f) / 0.34f, 0f, 1f) * piF)
+
+                            px += 0.07f * wind - 0.24f * slash
+                            py += 0.05f * wind - 0.075f * slash
+                            pz += 0.035f * wind - 0.15f * arcFwd
+                            extraRotX = 0.22f * wind - 0.36f * slash
+                            extraRotY = -0.44f * wind + 1.08f * slash
+                            extraRotZ = -0.32f * wind + 0.86f * slash
+                            guardRecoil = slash * 0.72f
                         } else {
-                            pz -= 0.14f * lunge
-                            px -= 0.19f * easeStrike
-                            py -= 0.05f * max(0f, easeStrike)
-                            extraRotX = -0.32f * easeStrike
-                            extraRotY = 1.05f * easeStrike
-                            extraRotZ = 0.95f * easeStrike
+                            // Light Hit 1: Quick Backhand Return Slash (low-left -> mid-right)
+                            val tuck = when {
+                                swingP < 0.18f -> easeInOutSine(swingP / 0.18f)
+                                swingP < 0.36f -> 1f - easeOutCubic((swingP - 0.18f) / 0.18f)
+                                else -> 0f
+                            }
+                            val whip = when {
+                                swingP < 0.16f -> 0f
+                                swingP < 0.38f -> easeOutCubic((swingP - 0.16f) / 0.22f)
+                                swingP < 0.50f -> 1f
+                                else -> 1f - easeInOutSine((swingP - 0.50f) / 0.50f)
+                            }
+                            val arcFwd = sin(Math3D.clamp((swingP - 0.14f) / 0.34f, 0f, 1f) * piF)
+
+                            px -= 0.18f * tuck - 0.11f * whip
+                            py -= 0.06f * tuck - 0.045f * whip
+                            pz += 0.03f * tuck - 0.14f * arcFwd
+                            extraRotX = -0.24f * tuck + 0.12f * whip
+                            extraRotY = 0.78f * tuck - 0.62f * whip
+                            extraRotZ = 0.72f * tuck - 0.74f * whip
+                            guardRecoil = (tuck * 0.4f + whip * 0.65f)
                         }
                     }
                     MeleeId.WRENCH -> {
                         if (meleeAttackHeavy) {
-                            val windup = if (swingP < 0.24f) swingP / 0.24f else 1f - min(1f, (swingP - 0.24f) / 0.18f)
-                            val smash = max(0f, easeStrike)
-                            pz -= 0.16f * lunge
-                            px -= 0.1f * smash
-                            py += 0.14f * windup - 0.18f * smash
-                            extraRotX = 0.55f * windup - 1.65f * smash
-                            extraRotY = 0.32f * smash
-                            extraRotZ = 0.36f * smash
+                            // Heavy Overhead Skull-Crusher Slam with tactile impact bounce
+                            val windup = when {
+                                swingP < 0.28f -> easeInOutSine(swingP / 0.28f)
+                                swingP < 0.44f -> 1f - easeOutCubic((swingP - 0.28f) / 0.16f)
+                                else -> 0f
+                            }
+                            val smash = when {
+                                swingP < 0.26f -> 0f
+                                swingP < 0.46f -> easeOutCubic((swingP - 0.26f) / 0.20f)
+                                swingP < 0.60f -> 1f
+                                else -> 1f - easeInOutSine((swingP - 0.60f) / 0.40f)
+                            }
+                            val bounce = if (swingP in 0.46f..0.62f) {
+                                sin(((swingP - 0.46f) / 0.16f) * piF) * 0.14f
+                            } else 0f
+
+                            px -= 0.06f * windup + 0.09f * smash
+                            py += 0.16f * windup - 0.19f * smash + 0.025f * bounce
+                            pz += 0.055f * windup - 0.19f * smash
+                            extraRotX = 0.68f * windup - 1.56f * smash + bounce
+                            extraRotY = -0.14f * windup + 0.22f * smash
+                            extraRotZ = 0.16f * windup + 0.24f * smash
+                            guardRecoil = smash * 0.95f
+                        } else if (!backhand) {
+                            // Light Hit 0: Heavy Horizontal Brawler Bash (right -> left)
+                            val wind = when {
+                                swingP < 0.21f -> easeInOutSine(swingP / 0.21f)
+                                swingP < 0.38f -> 1f - easeOutCubic((swingP - 0.21f) / 0.17f)
+                                else -> 0f
+                            }
+                            val bash = when {
+                                swingP < 0.19f -> 0f
+                                swingP < 0.43f -> easeOutCubic((swingP - 0.19f) / 0.24f)
+                                swingP < 0.56f -> 1f
+                                else -> 1f - easeInOutSine((swingP - 0.56f) / 0.44f)
+                            }
+                            val arcFwd = sin(Math3D.clamp((swingP - 0.18f) / 0.36f, 0f, 1f) * piF)
+
+                            px += 0.09f * wind - 0.26f * bash
+                            py += 0.045f * wind - 0.07f * bash
+                            pz += 0.045f * wind - 0.16f * arcFwd
+                            extraRotX = 0.20f * wind - 0.48f * bash
+                            extraRotY = -0.48f * wind + 0.98f * bash
+                            extraRotZ = -0.36f * wind + 1.04f * bash
+                            guardRecoil = bash * 0.80f
                         } else {
-                            pz -= 0.14f * lunge
-                            px -= 0.22f * easeStrike
-                            py -= 0.04f * max(0f, easeStrike)
-                            extraRotX = -0.45f * easeStrike
-                            extraRotY = 0.85f * easeStrike
-                            extraRotZ = 1.15f * easeStrike
+                            // Light Hit 1: Diagonal Backhand Crack (low-left -> high-right)
+                            val tuck = when {
+                                swingP < 0.21f -> easeInOutSine(swingP / 0.21f)
+                                swingP < 0.39f -> 1f - easeOutCubic((swingP - 0.21f) / 0.18f)
+                                else -> 0f
+                            }
+                            val crack = when {
+                                swingP < 0.19f -> 0f
+                                swingP < 0.43f -> easeOutCubic((swingP - 0.19f) / 0.24f)
+                                swingP < 0.56f -> 1f
+                                else -> 1f - easeInOutSine((swingP - 0.56f) / 0.44f)
+                            }
+                            val arcFwd = sin(Math3D.clamp((swingP - 0.18f) / 0.36f, 0f, 1f) * piF)
+
+                            px -= 0.19f * tuck - 0.12f * crack
+                            py -= 0.075f * tuck - 0.055f * crack
+                            pz += 0.04f * tuck - 0.15f * arcFwd
+                            extraRotX = -0.32f * tuck + 0.18f * crack
+                            extraRotY = 0.72f * tuck - 0.56f * crack
+                            extraRotZ = 0.80f * tuck - 0.68f * crack
+                            guardRecoil = (tuck * 0.35f + crack * 0.72f)
                         }
                     }
                     MeleeId.KATANA -> {
                         if (meleeAttackHeavy) {
-                            val overhead = if (swingP < 0.25f) swingP / 0.25f else 1f - min(1f, (swingP - 0.25f) / 0.18f)
-                            val cleave = max(0f, easeStrike)
-                            pz -= 0.24f * lunge
-                            px -= 0.12f * overhead - 0.06f * cleave
-                            py += 0.16f * overhead - 0.22f * cleave
-                            extraRotX = 0.72f * overhead - 1.75f * cleave
-                            extraRotY = 0.42f * cleave
-                            extraRotZ = 0.48f * overhead + 0.38f * cleave
+                            // Jodan-no-kamae Two-Handed Overhead Vertical Cleave
+                            val lift = when {
+                                swingP < 0.27f -> easeInOutSine(swingP / 0.27f)
+                                swingP < 0.43f -> 1f - easeOutCubic((swingP - 0.27f) / 0.16f)
+                                else -> 0f
+                            }
+                            val cleave = when {
+                                swingP < 0.25f -> 0f
+                                swingP < 0.46f -> easeOutCubic((swingP - 0.25f) / 0.21f)
+                                swingP < 0.61f -> 1f // disciplined Zanshin stop
+                                else -> 1f - easeInOutSine((swingP - 0.61f) / 0.39f)
+                            }
+                            val settleBounce = if (swingP in 0.46f..0.60f) {
+                                sin(((swingP - 0.46f) / 0.14f) * piF) * 0.08f
+                            } else 0f
+
+                            px -= 0.11f * lift + 0.05f * cleave
+                            py += 0.18f * lift - 0.22f * cleave
+                            pz += 0.045f * lift - 0.24f * cleave
+                            extraRotX = 0.84f * lift - 1.72f * cleave + settleBounce
+                            extraRotY = -0.18f * lift + 0.16f * cleave
+                            extraRotZ = 0.22f * lift + 0.24f * cleave
+                        } else if (!backhand) {
+                            // Light Hit 0: Kesa-giri (high-right -> low-left diagonal two-handed cleave)
+                            val chamber = when {
+                                swingP < 0.17f -> easeInOutSine(swingP / 0.17f)
+                                swingP < 0.34f -> 1f - easeOutCubic((swingP - 0.17f) / 0.17f)
+                                else -> 0f
+                            }
+                            val sweep = when {
+                                swingP < 0.15f -> 0f
+                                swingP < 0.38f -> easeOutCubic((swingP - 0.15f) / 0.23f)
+                                swingP < 0.52f -> 1f
+                                else -> 1f - easeInOutSine((swingP - 0.52f) / 0.48f)
+                            }
+                            val arcFwd = sin(Math3D.clamp((swingP - 0.14f) / 0.36f, 0f, 1f) * piF)
+
+                            px += 0.095f * chamber - 0.27f * sweep
+                            py += 0.075f * chamber - 0.105f * sweep
+                            pz += 0.04f * chamber - 0.17f * arcFwd
+                            extraRotX = 0.28f * chamber - 0.54f * sweep
+                            extraRotY = -0.46f * chamber + 1.32f * sweep
+                            extraRotZ = -0.34f * chamber + 0.96f * sweep
                         } else {
-                            pz -= 0.16f * lunge
-                            px -= 0.26f * easeStrike
-                            py -= 0.08f * max(0f, easeStrike)
-                            extraRotX = -0.45f * easeStrike
-                            extraRotY = 1.35f * easeStrike
-                            extraRotZ = 1.15f * easeStrike
+                            // Light Hit 1: Gyaku-Kesa (low-left -> high-right reverse diagonal cleave)
+                            val chamber = when {
+                                swingP < 0.18f -> easeInOutSine(swingP / 0.18f)
+                                swingP < 0.35f -> 1f - easeOutCubic((swingP - 0.18f) / 0.17f)
+                                else -> 0f
+                            }
+                            val sweep = when {
+                                swingP < 0.16f -> 0f
+                                swingP < 0.39f -> easeOutCubic((swingP - 0.16f) / 0.23f)
+                                swingP < 0.52f -> 1f
+                                else -> 1f - easeInOutSine((swingP - 0.52f) / 0.48f)
+                            }
+                            val arcFwd = sin(Math3D.clamp((swingP - 0.15f) / 0.35f, 0f, 1f) * piF)
+
+                            px -= 0.22f * chamber - 0.12f * sweep
+                            py -= 0.09f * chamber - 0.07f * sweep
+                            pz += 0.035f * chamber - 0.16f * arcFwd
+                            extraRotX = -0.42f * chamber + 0.22f * sweep
+                            extraRotY = 0.96f * chamber - 0.68f * sweep
+                            extraRotZ = 0.82f * chamber - 0.52f * sweep
                         }
                     }
                 }
+            }
+
+            // Two-handed Katana locks the left hand onto the tsuka handle in weapon space;
+            // 1-handed Knife & Wrench place the left guard hand independently in camera space.
+            val outLeftX: Float
+            val outLeftY: Float
+            val outLeftZ: Float
+            if (selectedMelee == MeleeId.KATANA) {
+                outLeftX = mount.leftHandRestPos.x
+                outLeftY = mount.leftHandRestPos.y
+                outLeftZ = mount.leftHandRestPos.z
+            } else {
+                val sprintPumpZ = sin(walkBobTime) * 0.042f * sprintBlend * wAmp
+                val sprintPumpY = cos(walkBobTime) * 0.022f * sprintBlend * wAmp
+                outLeftX = -0.225f - swayX * 0.55f - breathX * 0.8f - 0.055f * guardRecoil + lookSwayX * 0.45f
+                outLeftY = -0.235f - swayY * 0.55f - breathY * 0.9f + landingDip * 0.22f - 0.048f * guardRecoil - guardDrop + sprintPumpY + lookSwayY * 0.45f
+                outLeftZ = -0.335f + 0.085f * guardRecoil + sprintPumpZ
             }
 
             return prev.copy(
@@ -191,12 +422,12 @@ internal object ViewModelAnimator {
                 posX = px + lookSwayX * 0.65f,
                 posY = py + lookSwayY * 0.65f,
                 posZ = pz,
-                rotX = mount.idleRot.x + extraRotX + walkPitch + 0.12f * sprintBlend - lookSwayY * 0.85f,
-                rotY = mount.idleRot.y + extraRotY + 0.32f * sprintBlend + lookSwayX * 1.15f,
-                rotZ = mount.idleRot.z + extraRotZ + slideCant + walkRoll - 0.16f * sprintBlend - lookSwayX * 0.75f,
-                leftHandX = mount.leftHandRestPos.x,
-                leftHandY = mount.leftHandRestPos.y,
-                leftHandZ = mount.leftHandRestPos.z,
+                rotX = mount.idleRot.x + extraRotX + walkPitch + sprintRotX - lookSwayY * 0.82f,
+                rotY = mount.idleRot.y + extraRotY + sprintRotY + lookSwayX * 1.08f,
+                rotZ = mount.idleRot.z + extraRotZ + slideCant + walkRoll + breathRoll + sprintRotZ - lookSwayX * 0.72f,
+                leftHandX = outLeftX,
+                leftHandY = outLeftY,
+                leftHandZ = outLeftZ,
                 leftHandGrip = if (selectedMelee == MeleeId.KATANA) LeftHandGripPose.KATANA_TWO_HAND else LeftHandGripPose.MELEE_GUARD,
                 triggerPull = 0f
             )

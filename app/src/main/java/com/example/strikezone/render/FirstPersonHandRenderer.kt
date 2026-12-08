@@ -44,11 +44,11 @@ internal object FirstPersonHandRenderer {
             HandGripStyle.FIREARM_SUPPORT -> 2.32f
             HandGripStyle.MAG_PINCH -> 1.54f
             HandGripStyle.CHARGING_HOOK -> 1.32f
-            HandGripStyle.MELEE_KNIFE_RIGHT -> -1.36f
-            HandGripStyle.MELEE_WRENCH_RIGHT -> -1.46f
-            HandGripStyle.MELEE_KATANA_RIGHT -> -1.48f
-            HandGripStyle.MELEE_KATANA_LEFT -> 1.48f
-            HandGripStyle.MELEE_GUARD_LEFT -> 0.88f
+            HandGripStyle.MELEE_KNIFE_RIGHT -> -1.28f
+            HandGripStyle.MELEE_WRENCH_RIGHT -> -1.48f
+            HandGripStyle.MELEE_KATANA_RIGHT -> -1.52f
+            HandGripStyle.MELEE_KATANA_LEFT -> 1.52f
+            HandGripStyle.MELEE_GUARD_LEFT -> 0.72f
             HandGripStyle.MEDKIT_CRADLE -> if (isLeft) 1.15f else -1.15f
         } + handRotZ
 
@@ -57,11 +57,11 @@ internal object FirstPersonHandRenderer {
             HandGripStyle.FIREARM_SUPPORT -> -0.05f
             HandGripStyle.MAG_PINCH -> 0.20f
             HandGripStyle.CHARGING_HOOK -> -0.06f
-            HandGripStyle.MELEE_KNIFE_RIGHT -> 0.08f
-            HandGripStyle.MELEE_WRENCH_RIGHT -> 0.10f
-            HandGripStyle.MELEE_KATANA_RIGHT -> 0.06f
-            HandGripStyle.MELEE_KATANA_LEFT -> 0.06f
-            HandGripStyle.MELEE_GUARD_LEFT -> 0.26f
+            HandGripStyle.MELEE_KNIFE_RIGHT -> 0.06f
+            HandGripStyle.MELEE_WRENCH_RIGHT -> 0.08f
+            HandGripStyle.MELEE_KATANA_RIGHT -> 0.04f
+            HandGripStyle.MELEE_KATANA_LEFT -> 0.05f
+            HandGripStyle.MELEE_GUARD_LEFT -> 0.22f
             HandGripStyle.MEDKIT_CRADLE -> 0.18f
         } + handRotX
 
@@ -70,11 +70,11 @@ internal object FirstPersonHandRenderer {
             HandGripStyle.FIREARM_SUPPORT -> 0.28f
             HandGripStyle.MAG_PINCH -> 0.18f
             HandGripStyle.CHARGING_HOOK -> 0.34f
-            HandGripStyle.MELEE_KNIFE_RIGHT -> -0.10f
-            HandGripStyle.MELEE_WRENCH_RIGHT -> -0.08f
-            HandGripStyle.MELEE_KATANA_RIGHT -> -0.12f
-            HandGripStyle.MELEE_KATANA_LEFT -> 0.14f
-            HandGripStyle.MELEE_GUARD_LEFT -> 0.44f
+            HandGripStyle.MELEE_KNIFE_RIGHT -> -0.06f
+            HandGripStyle.MELEE_WRENCH_RIGHT -> -0.04f
+            HandGripStyle.MELEE_KATANA_RIGHT -> -0.06f
+            HandGripStyle.MELEE_KATANA_LEFT -> 0.08f
+            HandGripStyle.MELEE_GUARD_LEFT -> -0.36f
             HandGripStyle.MEDKIT_CRADLE -> if (isLeft) 0.18f else -0.18f
         } + handRotY
 
