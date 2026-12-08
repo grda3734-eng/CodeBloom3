@@ -312,6 +312,30 @@ object GameEngine {
 
     fun getPlayerBasePos(): Vec3 = playerPos
 
+    /**
+     * Copies local player's grounded body animation snapshot into [out] (must be called under [simLock]).
+     * Layout: [0]=x, [1]=y, [2]=z, [3]=walkPhase, [4]=walkWeight, [5]=crouchAmount, [6]=velY
+     * Returns bitmask: bit0=alive, bit1=sliding, bit2=grounded, bit3=viewModelVisible
+     */
+    fun snapshotPlayerBody(out: FloatArray): Int {
+        out[0] = playerPos.x
+        out[1] = playerPos.y
+        out[2] = playerPos.z
+        out[3] = walkBobTime
+        out[4] = walkWeight
+        val standEye = GameConstants.PLAYER_EYE_HEIGHT
+        val crouchEye = GameConstants.PLAYER_CROUCH_HEIGHT
+        val denom = max(0.05f, standEye - crouchEye)
+        out[5] = Math3D.clamp((standEye - currentEyeHeight) / denom, 0f, 1f)
+        out[6] = playerVelY
+        var flags = 0
+        if (playerAlive) flags = flags or 1
+        if (slideTimer > 0f) flags = flags or 2
+        if (isGrounded) flags = flags or 4
+        if (viewModelState.visible) flags = flags or 8
+        return flags
+    }
+
     // ==================== LOBBY & LOADOUT CONTROLS ====================
 
     fun setLobbySlot(slot: Int) {

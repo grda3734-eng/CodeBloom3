@@ -279,20 +279,35 @@ internal object ShowcaseAndViewModelRenderer {
         Mat4.makeTranslation(wepRoot, vm.posX, vm.posY, vm.posZ)
         Mat4.applyEulerXYZ(wepRoot, vm.rotX, vm.rotY, vm.rotZ, dc.tmpMat, dc.scratch)
 
+        // Anchor shoulders to the player's actual chest/shoulder position in camera space (behind the eye)
+        // so melee lunges, heavy slashes, and reloads never pull the arm ends forward into mid-air.
+        fun camToWepLocal(cx: Float, cy: Float, cz: Float, out: FloatArray) {
+            val dx = cx - wepRoot[12]
+            val dy = cy - wepRoot[13]
+            val dz = cz - wepRoot[14]
+            out[0] = wepRoot[0] * dx + wepRoot[1] * dy + wepRoot[2] * dz
+            out[1] = wepRoot[4] * dx + wepRoot[5] * dy + wepRoot[6] * dz
+            out[2] = wepRoot[8] * dx + wepRoot[9] * dy + wepRoot[10] * dz
+        }
+        val rightSh = FloatArray(3)
+        val leftSh = FloatArray(3)
+        camToWepLocal(0.25f, -0.26f, 0.08f, rightSh)
+        camToWepLocal(-0.25f, -0.26f, 0.08f, leftSh)
+
         val skin = GameEngine.selectedSkin
 
         when (vm.slot) {
             3 -> {
                 RendererDrawHelpers.drawModelParts(WeaponBlueprintFactory.medkitParts, wepRoot, skin, prims, tex, pbr, dc)
                 FirstPersonHandRenderer.drawArticulatedArm(
-                    shoulderX = -0.16f, shoulderY = -0.15f, shoulderZ = 0.25f,
+                    shoulderX = leftSh[0], shoulderY = leftSh[1], shoulderZ = leftSh[2],
                     handX = -0.055f, handY = -0.015f, handZ = 0.025f,
                     isLeft = true, hasWatch = true,
                     gripStyle = HandGripStyle.MEDKIT_CRADLE,
                     prims = prims, tex = tex, pbr = pbr, dc = dc, parent = wepRoot
                 )
                 FirstPersonHandRenderer.drawArticulatedArm(
-                    shoulderX = 0.16f, shoulderY = -0.15f, shoulderZ = 0.25f,
+                    shoulderX = rightSh[0], shoulderY = rightSh[1], shoulderZ = rightSh[2],
                     handX = 0.055f, handY = -0.015f, handZ = 0.025f,
                     isLeft = false, hasWatch = false,
                     gripStyle = HandGripStyle.MEDKIT_CRADLE,
@@ -315,7 +330,7 @@ internal object ShowcaseAndViewModelRenderer {
                     MeleeId.KATANA -> HandGripStyle.MELEE_KATANA_RIGHT
                 }
                 FirstPersonHandRenderer.drawArticulatedArm(
-                    shoulderX = 0.16f, shoulderY = -0.17f, shoulderZ = 0.26f,
+                    shoulderX = rightSh[0], shoulderY = rightSh[1], shoulderZ = rightSh[2],
                     handX = mount.rightGripPos.x, handY = mount.rightGripPos.y, handZ = mount.rightGripPos.z,
                     isLeft = false, hasWatch = false,
                     gripStyle = rightGripStyle,
@@ -327,7 +342,7 @@ internal object ShowcaseAndViewModelRenderer {
                     HandGripStyle.MELEE_GUARD_LEFT
                 }
                 FirstPersonHandRenderer.drawArticulatedArm(
-                    shoulderX = -0.28f, shoulderY = -0.20f, shoulderZ = 0.20f,
+                    shoulderX = leftSh[0], shoulderY = leftSh[1], shoulderZ = leftSh[2],
                     handX = vm.leftHandX, handY = vm.leftHandY, handZ = vm.leftHandZ,
                     isLeft = true, hasWatch = true,
                     gripStyle = leftGripStyle,
@@ -377,7 +392,7 @@ internal object ShowcaseAndViewModelRenderer {
 
                 // Right articulated trigger hand with animated index finger trigger pull
                 FirstPersonHandRenderer.drawArticulatedArm(
-                    shoulderX = 0.16f, shoulderY = -0.18f, shoulderZ = 0.26f,
+                    shoulderX = rightSh[0], shoulderY = rightSh[1], shoulderZ = rightSh[2],
                     handX = mount.rightGripPos.x, handY = mount.rightGripPos.y, handZ = mount.rightGripPos.z,
                     isLeft = false, hasWatch = false,
                     gripStyle = HandGripStyle.FIREARM_TRIGGER,
@@ -394,7 +409,7 @@ internal object ShowcaseAndViewModelRenderer {
                     LeftHandGripPose.SUPPORT -> HandGripStyle.FIREARM_SUPPORT
                 }
                 FirstPersonHandRenderer.drawArticulatedArm(
-                    shoulderX = -0.22f, shoulderY = -0.18f, shoulderZ = 0.17f,
+                    shoulderX = leftSh[0], shoulderY = leftSh[1], shoulderZ = leftSh[2],
                     handX = vm.leftHandX, handY = vm.leftHandY, handZ = vm.leftHandZ,
                     isLeft = true, hasWatch = true,
                     gripStyle = leftGrip,

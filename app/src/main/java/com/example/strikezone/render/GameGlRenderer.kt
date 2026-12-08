@@ -61,6 +61,7 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
         // Reset staged initialization so the first frame commits immediately
         // without blocking Android's SurfaceSyncGroup 1000ms window handshake.
         disposeMapBatches()
+        GlbFpsHandsModel.dispose()
         builtMapRevision = -1
         shadowFboId = 0
         shadowDepthTexId = 0
@@ -151,8 +152,12 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
                 initStage = 5
             }
             5 -> {
+                GlbFpsHandsModel.loadFromAssets(appContext)
+                initStage = 6
+            }
+            6 -> {
                 if (!mapProps.loadNext(appContext, tex)) {
-                    initStage = 6
+                    initStage = 7
                 }
             }
             else -> Unit
@@ -219,6 +224,7 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
         val muzzleX: Float; val muzzleY: Float; val muzzleZ: Float
         val muzzleInt: Float; val muzzleMythic: Boolean
         val skin = GameEngine.selectedSkin
+        val pBodyFlags: Int
 
         synchronized(GameEngine.simLock) {
             phase = GameEngine.gamePhase
@@ -234,7 +240,12 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
             muzzleZ = GameEngine.muzzleLightPos.z
             muzzleInt = GameEngine.muzzleLightIntensity
             muzzleMythic = GameEngine.muzzleLightMythic
+            pBodyFlags = GameEngine.snapshotPlayerBody(playerBodySnap)
         }
+        val playerAlive = (pBodyFlags and 1) != 0
+        val playerSliding = (pBodyFlags and 2) != 0
+        val playerGrounded = (pBodyFlags and 4) != 0
+        val playerVmVisible = (pBodyFlags and 8) != 0
 
         val aspect = viewW.toFloat() / viewH.toFloat()
         Matrix.perspectiveM(dc.projMat, 0, camFov, aspect, 0.08f, 260f)
@@ -283,6 +294,15 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
                     WorldEntitiesRenderer.drawBotsAndCratesPbr(
                         GameEngine.botManager, GameEngine.supplyDrops, skin,
                         prims, tex, glbWeapons, glbMelees, pbrProg, shadowProg, dc, shadowPass = true, timeSec = timeSec
+                    )
+                }
+                if (playerAlive) {
+                    drawLocalPlayerBody(
+                        camYaw = camYaw,
+                        sliding = playerSliding,
+                        grounded = playerGrounded,
+                        timeSec = timeSec,
+                        shadowPass = true
                     )
                 }
             }
@@ -380,6 +400,16 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
                     prims, tex, glbWeapons, glbMelees, pbrProg, null, dc, shadowPass = false, timeSec = timeSec
                 )
             }
+            // True First-Person full body awareness (torso, plate carrier, belt, holster, animated legs & boots)
+            if (playerAlive && playerVmVisible) {
+                drawLocalPlayerBody(
+                    camYaw = camYaw,
+                    sliding = playerSliding,
+                    grounded = playerGrounded,
+                    timeSec = timeSec,
+                    shadowPass = false
+                )
+            }
         }
 
         // 3. World Translucent (Windows & Water) + VFX + Bot/Crate Floating Pills
@@ -409,6 +439,26 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
                     GameEngine.botManager, GameEngine.supplyDrops, GameEngine.vfx, GameEngine.selectedMode,
                     prims, tex, unlitProg, dc
                 )
+                if (playerAlive && playerGrounded) {
+                    val fwdX = -kotlin.math.sin(camYaw)
+                    val fwdZ = -kotlin.math.cos(camYaw)
+                    val backOff = if (playerSliding) 0.04f else 0.18f
+                    GLES30.glEnable(GLES30.GL_BLEND)
+                    GLES30.glDepthMask(false)
+                    GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+                    Mat4.makeTranslation(
+                        dc.model,
+                        playerBodySnap[0] - fwdX * backOff,
+                        playerBodySnap[1] + 0.025f,
+                        playerBodySnap[2] - fwdZ * backOff
+                    )
+                    Mat4.rotateX(dc.model, -kotlin.math.PI.toFloat() * 0.5f, dc.tmpMat, dc.scratch)
+                    Mat4.scale(dc.model, 0.92f, 0.92f, 1f)
+                    unlitProg.setObject(dc.model, tex.shadowBlobTexId, 1f, 1f, 1f, 0.65f)
+                    prims.get(PrimitiveShape.QUAD).draw()
+                    GLES30.glDepthMask(true)
+                    GLES30.glDisable(GLES30.GL_BLEND)
+                }
             }
         }
 
@@ -469,12 +519,89 @@ class GameGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer {
         mapBatches = emptyList()
     }
 
+    private val playerBodySnap = FloatArray(7)
+    private val playerBodyRoot = FloatArray(16)
+    private val playerUpperRoot = FloatArray(16)
+
+    private fun drawLocalPlayerBody(
+        camYaw: Float,
+        sliding: Boolean,
+        grounded: Boolean,
+        timeSec: Float,
+        shadowPass: Boolean
+    ) {
+        val px = playerBodySnap[0]
+        val py = playerBodySnap[1]
+        val pz = playerBodySnap[2]
+        val walkPhase = playerBodySnap[3]
+        val walkWeight = playerBodySnap[4]
+        val crouchAmount = playerBodySnap[5]
+        val velY = playerBodySnap[6]
+
+        // Camera forward on XZ is (-sin(camYaw), -cos(camYaw)); Operator +Z faces forward at yaw = camYaw + PI
+        val fwdX = -kotlin.math.sin(camYaw)
+        val fwdZ = -kotlin.math.cos(camYaw)
+        // Offset body slightly behind eye plane when looking down so chest/legs appear naturally beneath you with zero clipping
+        val backOff = when {
+            shadowPass -> 0.08f
+            sliding -> 0.04f
+            else -> 0.19f + crouchAmount * 0.06f
+        }
+
+        Mat4.makeTranslation(playerBodyRoot, px - fwdX * backOff, py, pz - fwdZ * backOff)
+        Mat4.rotateY(playerBodyRoot, camYaw + kotlin.math.PI.toFloat(), dc.tmpMat, dc.scratch)
+
+        if (sliding) {
+            Mat4.translate(playerBodyRoot, 0f, -0.34f, 0f)
+            Mat4.rotateX(playerBodyRoot, -0.78f, dc.tmpMat, dc.scratch)
+        } else {
+            Mat4.translate(playerBodyRoot, 0f, -crouchAmount * 0.28f, 0f)
+        }
+
+        val heroStyle = OperatorVisualStyle(
+            suitTex = tex.urbanCamo,
+            vestTex = tex.molleVestBlue,
+            headTex = tex.ghostMask,
+            helmetR = 0.44f, helmetG = 0.50f, helmetB = 0.58f,
+            accentR = 0.94f, accentG = 0.72f, accentB = 0.24f,
+            hasNvg = true,
+            vestTintR = 0.86f, vestTintG = 0.90f, vestTintB = 0.96f
+        )
+        val pose = OperatorRenderer.buildLocalPlayerBodyPose(
+            sliding = sliding,
+            grounded = grounded,
+            walkPhase = walkPhase,
+            walkWeight = walkWeight,
+            crouchAmount = crouchAmount,
+            velY = velY,
+            timeSec = timeSec
+        )
+        OperatorRenderer.drawOperator(
+            bodyRoot = playerBodyRoot,
+            outUpperRoot = playerUpperRoot,
+            style = heroStyle,
+            pose = pose,
+            prims = prims,
+            tex = tex,
+            pbr = pbrProg,
+            shadowProg = if (shadowPass) shadowProg else null,
+            dc = dc,
+            shadowPass = shadowPass,
+            // Shadow pass draws the FULL silhouette (head, helmet, backpack, arms);
+            // Eye pass hides head/neck/backpack/3P-arms so nothing clips the camera or overlaps the GLB 1P hands.
+            drawHeadAndNeck = shadowPass,
+            drawArms = shadowPass,
+            drawBackpack = shadowPass
+        )
+    }
+
     fun release() {
         disposeMapBatches()
         prims.dispose()
         tex.dispose()
         glbWeapons.values.forEach { it.dispose() }
         glbMelees.values.forEach { it.dispose() }
+        GlbFpsHandsModel.dispose()
         mapProps.dispose()
         if (::skyProg.isInitialized) skyProg.dispose()
         if (::shadowProg.isInitialized) shadowProg.dispose()

@@ -89,6 +89,26 @@ internal object FirstPersonHandRenderer {
         val handLocal = FloatArray(16)
         Mat4.makeTranslation(handLocal, handX, handY, handZ)
         Mat4.applyEulerXYZ(handLocal, pitch, yaw, roll, dc.tmpMat, dc.scratch)
+
+        // Prefer high-detail skinned GLB first-person hands & forearms (olive tactical gloves + natural skin)
+        if (GlbFpsHandsModel.isLoaded) {
+            val drawn = GlbFpsHandsModel.drawSkinnedArm(
+                isLeft = isLeft,
+                gripStyle = gripStyle,
+                triggerPull = triggerPull,
+                shoulderX = shoulderX,
+                shoulderY = shoulderY,
+                shoulderZ = shoulderZ,
+                handLocal = handLocal,
+                handWorld = handMat,
+                prims = prims,
+                tex = tex,
+                pbr = pbr,
+                dc = dc
+            )
+            if (drawn) return
+        }
+
         val wLocalX = handLocal[8] * 0.054f + handLocal[12]
         val wLocalY = handLocal[9] * 0.054f + handLocal[13]
         val wLocalZ = handLocal[10] * 0.054f + handLocal[14]

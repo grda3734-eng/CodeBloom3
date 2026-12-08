@@ -205,8 +205,8 @@ object WeaponMounts {
             magRestPos = Vec3(),
             chargingRestZ = 0f,
             chargingHandOffset = Vec3(),
-            leftHandRestPos = Vec3(-0.014f, -0.022f, 0.108f),
-            rightGripPos = Vec3(0.014f, -0.016f, -0.005f),
+            leftHandRestPos = Vec3(-0.012f, -0.006f, 0.100f),
+            rightGripPos = Vec3(0.012f, -0.004f, -0.015f),
             idleRot = Vec3(0.56f, 0.48f, -0.44f)
         )
     )

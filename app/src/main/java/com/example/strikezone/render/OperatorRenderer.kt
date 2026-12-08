@@ -153,7 +153,10 @@ internal object OperatorRenderer {
         shadowProg: ShadowProgram?,
         dc: DrawContext,
         shadowPass: Boolean,
-        freezeAmt: Float = 0f
+        freezeAmt: Float = 0f,
+        drawHeadAndNeck: Boolean = true,
+        drawArms: Boolean = true,
+        drawBackpack: Boolean = true
     ) {
         fun drawPart(
             shape: PrimitiveShape,
@@ -444,47 +447,52 @@ internal object OperatorRenderer {
         )
 
         // Contoured Assault Backpack + hydration roll on back
-        drawPart(
-            PrimitiveShape.PLATE_CARRIER, upperRoot,
-            0.34f, 0.37f, 0.18f,
-            0f, 0.275f, -0.175f,
-            surface = style.vestTex,
-            tr = style.vestTintR * 0.86f, tg = style.vestTintG * 0.86f, tb = style.vestTintB * 0.86f,
-            rough = 0.82f, bump = 0.46f
-        )
-        drawPart(
-            PrimitiveShape.CHAMFER_CUBE, upperRoot,
-            0.22f, 0.11f, 0.075f,
-            0f, 0.175f, -0.255f,
-            surface = tex.polymer, tr = 0.28f, tg = 0.30f, tb = 0.34f,
-            rough = 0.78f, castShadow = false
-        )
-        drawPart(
-            PrimitiveShape.CYLINDER, upperRoot,
-            0.072f, 0.24f, 0.072f,
-            0f, 0.445f, -0.215f,
-            rz = HALF_PI,
-            surface = tex.tacticalGlove, tr = 0.48f, tg = 0.50f, tb = 0.46f,
-            rough = 0.90f, castShadow = false
-        )
+        if (drawBackpack) {
+            drawPart(
+                PrimitiveShape.PLATE_CARRIER, upperRoot,
+                0.34f, 0.37f, 0.18f,
+                0f, 0.275f, -0.175f,
+                surface = style.vestTex,
+                tr = style.vestTintR * 0.86f, tg = style.vestTintG * 0.86f, tb = style.vestTintB * 0.86f,
+                rough = 0.82f, bump = 0.46f
+            )
+            drawPart(
+                PrimitiveShape.CHAMFER_CUBE, upperRoot,
+                0.22f, 0.11f, 0.075f,
+                0f, 0.175f, -0.255f,
+                surface = tex.polymer, tr = 0.28f, tg = 0.30f, tb = 0.34f,
+                rough = 0.78f, castShadow = false
+            )
+            drawPart(
+                PrimitiveShape.CYLINDER, upperRoot,
+                0.072f, 0.24f, 0.072f,
+                0f, 0.445f, -0.215f,
+                rz = HALF_PI,
+                surface = tex.tacticalGlove, tr = 0.48f, tg = 0.50f, tb = 0.46f,
+                rough = 0.90f, castShadow = false
+            )
+        }
 
         // 4. Anatomical Neck + Tactical Shemagh / Neck Gaiter Collar
-        drawPart(
-            PrimitiveShape.CYLINDER, upperRoot,
-            0.178f, 0.088f, 0.172f,
-            0f, 0.532f, 0.004f,
-            surface = tex.tacticalGlove, tr = 0.34f, tg = 0.36f, tb = 0.40f,
-            rough = 0.92f, bump = 0.48f
-        )
-        drawPart(
-            PrimitiveShape.ANATOMY_LIMB, upperRoot,
-            0.132f, 0.155f, 0.132f,
-            0f, 0.575f, 0.005f,
-            surface = tex.tacticalGlove, tr = 0.26f, tg = 0.28f, tb = 0.32f,
-            rough = 0.90f
-        )
+        if (drawHeadAndNeck) {
+            drawPart(
+                PrimitiveShape.CYLINDER, upperRoot,
+                0.178f, 0.088f, 0.172f,
+                0f, 0.532f, 0.004f,
+                surface = tex.tacticalGlove, tr = 0.34f, tg = 0.36f, tb = 0.40f,
+                rough = 0.92f, bump = 0.48f
+            )
+            drawPart(
+                PrimitiveShape.ANATOMY_LIMB, upperRoot,
+                0.132f, 0.155f, 0.132f,
+                0f, 0.575f, 0.005f,
+                surface = tex.tacticalGlove, tr = 0.26f, tg = 0.28f, tb = 0.32f,
+                rough = 0.90f
+            )
+        }
 
         // 5. High-Resolution Sculpted Head, Ops-Core FAST Helmet, Goggles, ComTac Headset & NVG
+        if (drawHeadAndNeck) {
         Mat4.copy(headRoot, upperRoot)
         Mat4.translate(headRoot, 0f, 0.695f, 0.010f)
         Mat4.applyEulerXYZ(headRoot, pose.headPitch, pose.headYaw, 0f, dc.tmpMat, dc.scratch)
@@ -614,7 +622,10 @@ internal object OperatorRenderer {
             }
         }
 
+        } // end if (drawHeadAndNeck)
+
         // 6. Articulated Arms (Exact 2-Bone IK to weapon grips when supplied, or fixed-sign Euler fallback)
+        if (!drawArms) return
         for (side in -1..1 step 2) {
             val isRight = side < 0
             val sx = side * SHOULDER_X
@@ -950,6 +961,81 @@ internal object OperatorRenderer {
             leftHandX = if (useL) leftHandTarget!![0] else 0f,
             leftHandY = if (useL) leftHandTarget!![1] else 0f,
             leftHandZ = if (useL) leftHandTarget!![2] else 0f,
+            isLobbyHero = false
+        )
+    }
+
+    /**
+     * Builds the local player's first-person full-body pose (visible when looking down
+     * and rendered as a complete silhouette in the real-time sun shadow map).
+     */
+    fun buildLocalPlayerBodyPose(
+        sliding: Boolean,
+        grounded: Boolean,
+        walkPhase: Float,
+        walkWeight: Float,
+        crouchAmount: Float,
+        velY: Float,
+        timeSec: Float
+    ): OperatorPose {
+        val breathe = sin(timeSec * 1.9f) * 0.005f
+        val leftLegPitch: Float
+        val rightLegPitch: Float
+        val leftKneeBend: Float
+        val rightKneeBend: Float
+        val legSpread: Float
+
+        when {
+            sliding -> {
+                // Feet-first tactical slide visible right in front when looking down
+                leftLegPitch = -0.36f
+                rightLegPitch = 0.24f
+                leftKneeBend = 0.22f
+                rightKneeBend = 1.28f
+                legSpread = 0.10f
+            }
+            !grounded -> {
+                // Athletic mid-air jump tuck
+                val tuck = (0.34f + (velY * 0.03f).coerceIn(-0.14f, 0.22f))
+                leftLegPitch = -tuck * 0.92f
+                rightLegPitch = -tuck * 0.52f
+                leftKneeBend = tuck * 1.45f
+                rightKneeBend = tuck * 0.95f
+                legSpread = 0.075f
+            }
+            else -> {
+                val stride = sin(walkPhase) * 0.56f * walkWeight
+                val crouchBend = crouchAmount * 0.48f
+                leftLegPitch = stride - crouchBend
+                rightLegPitch = -stride - crouchBend
+                leftKneeBend = crouchBend * 1.42f + max(0f, -stride * 0.58f) + max(0f, stride * 0.18f)
+                rightKneeBend = crouchBend * 1.42f + max(0f, stride * 0.58f) + max(0f, -stride * 0.18f)
+                legSpread = 0.068f
+            }
+        }
+
+        val waistBob = if (grounded && !sliding) abs(sin(walkPhase)) * 0.020f * walkWeight else 0f
+        return OperatorPose(
+            leftLegPitch = leftLegPitch,
+            rightLegPitch = rightLegPitch,
+            leftKneeBend = leftKneeBend,
+            rightKneeBend = rightKneeBend,
+            legSpreadAngle = legSpread,
+            waistY = 0.94f + waistBob + breathe,
+            upperYaw = if (grounded && !sliding) cos(walkPhase) * 0.03f * walkWeight else 0f,
+            // Slight upright/back lean prevents upper collar from ever approaching camera near-plane
+            upperPitch = if (sliding) 0.24f else crouchAmount * 0.10f,
+            headYaw = 0f,
+            headPitch = 0f,
+            // Forward ready combat arms used in the player's real-time shadow pass
+            rightArmRx = -0.88f,
+            rightArmRy = -0.14f,
+            rightArmRz = -0.12f,
+            rightElbowBend = -0.72f,
+            leftArmRx = -0.86f,
+            leftArmRy = 0.34f,
+            leftArmRz = 0.14f,
+            leftElbowBend = -0.72f,
             isLobbyHero = false
         )
     }

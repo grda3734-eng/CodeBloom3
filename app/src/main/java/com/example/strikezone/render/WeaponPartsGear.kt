@@ -50,12 +50,14 @@ object WeaponPartsGear {
         }
         parts.add(modelPart(PrimitiveShape.OCTAHEDRON, PartMaterialRole.BRASS_ROUND, 0.01f, 0.012f, 0.018f, -0.015f, 0.002f, 0.025f))
         parts.add(modelPart(PrimitiveShape.OCTAHEDRON, PartMaterialRole.BRASS_ROUND, 0.01f, 0.012f, 0.018f, 0.015f, 0.002f, 0.065f))
-        parts.add(modelPart(PrimitiveShape.CYLINDER, PartMaterialRole.BRASS_ROUND, 0.032f, 0.018f, 0.032f, 0f, 0f, 0.168f, rx = HALF_PI))
-        parts.add(modelPart(PrimitiveShape.CYLINDER, PartMaterialRole.BRASS_ROUND, 0.094f, 0.008f, 0.094f, 0f, 0f, -0.082f, rx = HALF_PI))
-        parts.add(modelPart(PrimitiveShape.RING, PartMaterialRole.DARK_STEEL, 0.098f, 0.098f, 0.01f, 0f, 0f, -0.082f))
-        parts.add(modelPart(PrimitiveShape.CHAMFER_CUBE, PartMaterialRole.BRASS_ROUND, 0.015f, 0.032f, 0.03f, 0f, 0.006f, -0.104f))
-        parts.add(modelPart(PrimitiveShape.BLADE_KATANA, PartMaterialRole.DAMASCUS_STEEL, 0.009f, 0.038f, 0.68f, 0f, 0.025f, -0.45f, rx = -0.045f))
-        parts.add(modelPart(PrimitiveShape.BLADE_KATANA, PartMaterialRole.CHROME_STEEL, 0.0045f, 0.022f, 0.66f, 0f, 0.018f, -0.445f, rx = -0.045f))
+        parts.add(modelPart(PrimitiveShape.CYLINDER, PartMaterialRole.BRASS_ROUND, 0.032f, 0.020f, 0.032f, 0f, 0f, 0.161f, rx = HALF_PI))
+        parts.add(modelPart(PrimitiveShape.CYLINDER, PartMaterialRole.BRASS_ROUND, 0.094f, 0.010f, 0.094f, 0f, 0f, -0.080f, rx = HALF_PI))
+        parts.add(modelPart(PrimitiveShape.RING, PartMaterialRole.DARK_STEEL, 0.098f, 0.098f, 0.012f, 0f, 0f, -0.080f))
+        // Habaki brass blade collar flush against tsuba at y = 0
+        parts.add(modelPart(PrimitiveShape.CHAMFER_CUBE, PartMaterialRole.BRASS_ROUND, 0.016f, 0.032f, 0.034f, 0f, 0f, -0.100f))
+        // Curved katana blade seated dead-center inside habaki collar (base z = -0.096, base y center = 0.000)
+        parts.add(modelPart(PrimitiveShape.BLADE_KATANA, PartMaterialRole.DAMASCUS_STEEL, 0.009f, 0.038f, 0.68f, 0f, 0.0065f, -0.436f))
+        parts.add(modelPart(PrimitiveShape.BLADE_KATANA, PartMaterialRole.CHROME_STEEL, 0.0055f, 0.036f, 0.678f, 0f, 0.0056f, -0.436f))
         return parts
     }
 
